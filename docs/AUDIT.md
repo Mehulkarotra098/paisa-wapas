@@ -9,6 +9,44 @@ Every result below comes from a check that was actually run on this build. Where
 
 ---
 
+## Round 4 — AajKiKamai next-morning payout tracking
+
+**When:** Sun 29 Nov 2026, ~15:30–16:20 IST · **Branch:** `ak-next-morning` (worktree `D:\paisa-wapas-ak`) · **Scope:** the team's updated AajKiKamai requirements (master file §7, rewritten)
+
+**What changed:** the weekly-payout release story (Swiggy/Rapido, ₹2,106, #4821, mechanic) is replaced by next-morning payout tracking. `ak-normal` = Mon 30 Nov 12:05 pm IST; `ak-reversed` = Sun 29 Nov 8:40 pm with the optional early release. Server: `server/domain/aajkikamai.ts`, `server/services/aajkikamai.ts` (open / check / refresh-destination / quotes / confirm / release status, presenter events). Rider UI: `web/src/features/aajkikamai/Rider.tsx` + `web/src/styles/ak.css`.
+
+**QA checklist**
+
+| Check | Result | Evidence |
+|---|---|---|
+| 12:05 fixture: ₹2,340 expected · ₹1,480 confirmed · ₹860 outstanding; Zomato Credited, CG Sent awaiting credit confirmation, XYZ "Expected window passed. Check payout status."; all to Bank A ••4821 | **PASS** | unit AK-01, API AK-01, e2e AK-01 (`docs/screens/*-ak-summary.png`) |
+| Per-platform windows (Zomato 10–11, CG 10–12 general, XYZ 10:30–11:30) inside 10 a.m.–noon | **PASS** | unit AK-01, API AK-01 |
+| 36 deliveries summing exactly to each payout; 5 earlier days credited and matched | **PASS** | unit AK-01 + invariants, API AK-01, e2e AK-01 (21-row table, total ₹1,480) |
+| Later CG credit confirmation updates only CG and the summary (₹2,080 / ₹260), once; 3 racing repeats → 1 applied; second record of the same transfer counted once | **PASS** | unit AK-02, API AK-02, e2e AK-02 |
+| Bank B ₹600 loan credit never counted; ₹600 UPI with no payout reference not counted; amount alone never matches | **PASS** | unit AK-03, API AK-03, e2e AK-02 (`*-ak-loan-ignored.png`) |
+| Missing destination / pending bank change → "Payout account unconfirmed" + platform settings; refresh when confirmed; different account (Bank C ••3306) gets its own group | **PASS** | unit AK-04/05, API AK-04, e2e AK-03 (`*-ak-unconfirmed.png`, `*-ak-two-accounts.png`) |
+| Overdue → status check "not failed"; later dispatch shows Sent, never Credited | **PASS** | unit AK-06, API AK-05, e2e AK-01 |
+| Optional early release only where offered (Zomato, tonight); ₹1,000 → Zomato ₹480, CG ₹600, XYZ ₹260, total ₹1,340; nothing deducted before confirmation; applied once (3 parallel confirms → 1 release, 1 receipt); decline deducts nothing | **PASS** | unit AK-07, API AK-06/07, e2e AK-05/06 (`*-ak-release-review.png`, `*-ak-release-receipt.png`) |
+| Refresh keeps state; keyboard: Tab to each row, Enter/Space toggle, focus order into details | **PASS** | e2e AK-02 reload, e2e AK-04 (`desktop-kbd-ak-rows.png`) |
+| Mobile summary first, then rows; presenter layout | **PASS** | e2e AK-01 bounding boxes; screen matrix 97 screens, 0 horizontal overflow (`docs/screens/matrix/*-ak-*`, `*-stage-ak*`) |
+| Clean run with no AI key | **PASS** | all runs without `PW_AI`; canned lines with code amounts (API ai test) |
+| Measurement | **Endpoint defined, not yet timed** | Beat `ak-normal` stops when the row needing attention is opened (outstanding payout + bank destination identified); manual baseline uses the same records and stopping point. Target 8 s is a target, not a measurement. |
+
+**Commands run (worktree, ports 4184/4185)**
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit -p .` | 0 errors |
+| `npx eslint .` | 0 problems |
+| `npx vitest run` | 68 / 68 passed (6 files) |
+| `npm run build` | OK |
+| `PW_E2E_PORT=4184 npx playwright test` | 49 passed, 4 skipped (phone-only/desktop-only by design), 1 failed: BakiPay BK-03/04 (phone) — not touched by this change; it passed in the previous full run and failed 2 of 4 on a repeat while the machine was running other suites. All 12 AajKiKamai e2e runs pass. |
+| `PW_SCREENS_PORT=4185 node scripts/screens.mjs` | 97 screens, 0 horizontal overflow |
+
+**Not done / open:** manual baseline and live timing for the new stopping point; native Hinglish read of the new AK strings; the old §4.3 AajKiKamai rows below are superseded by this round.
+
+---
+
 ## Round 3 — master file 14:44 (`D:\PAISA-WAPAS-MASTER-BUILD (1).md`)
 
 **When:** Sun 29 Nov 2026, from about 14:46 IST · **Scope:** the newer master file, which calls itself the single source of truth and absorbs the UI prompt, the §17 theme brief and the §18 UI builder prompt. Built on top of round 2.
@@ -177,7 +215,7 @@ All observed values come from the browser tests (`tests/e2e/*.spec.ts`) and the 
 | Shared QR shows no other balance; wrong persona blocked | **PASS** | e2e BK-07 (stranger sees "Who's paying?", no ₹940 / Atta); API: anonymous quote 403, Sunita's session can't quote Ramesh 403, merchant view 403 |
 | Rejected cash claim keeps history with a reason | **PASS** | API test (reason required, 422 without it) |
 
-### 4.3 AajKiKamai
+### 4.3 AajKiKamai (superseded by Round 4: next-morning payout tracking)
 
 | Requirement | Status | Evidence |
 |---|---|---|

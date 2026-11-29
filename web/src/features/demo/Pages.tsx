@@ -301,7 +301,7 @@ interface ReceiptDoc {
   destination?: string;
   items?: { label: string; kind: string; amountPaise: number }[];
   feePaise?: number;
-  balanceAfterPaise?: number;
+  totalTomorrowAfterPaise?: number;
   confirmedAt?: string;
 }
 export function ReceiptPage() {
@@ -329,7 +329,7 @@ export function ReceiptPage() {
                 ? (r.items ?? []).map((i) => ({ label: i.kind === 'CURRENT' ? t('baki.todaysBill') : i.label, paise: i.amountPaise }))
                 : [
                     { label: t('ak.fee'), paise: r.feePaise ?? 0 },
-                    { label: t('ak.balanceNow'), paise: r.balanceAfterPaise ?? 0 },
+                    { label: t('ak.totalTomorrow'), paise: r.totalTomorrowAfterPaise ?? 0 },
                   ]
             }
           />

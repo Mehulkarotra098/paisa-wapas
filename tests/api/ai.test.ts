@@ -25,11 +25,14 @@ describe('AI lines endpoint (canned mode, no key)', () => {
 
   it('explains the release and the JOD findings with the fixture numbers', async () => {
     const p = await presenterWithStage(t.base);
+    const morning = await p.c.post<Any>(`/runs/${p.runId('ak-normal')}/ai/line`, { decision: 'ak-release' });
+    expect(morning.body.line).toBe('Zomato ₹1,480 aa gaya. CG ₹600 bheja gaya, bank confirmation baaki. XYZ ₹260 ka time nikal gaya, status check karein.');
     const ak = p.runId('ak-reversed');
-    const q = await p.c.post<Any>(`/runs/${ak}/aajkikamai/quotes`, { amountPaise: 206500 });
-    await p.c.post(`/runs/${ak}/aajkikamai/releases/confirm`, { quoteId: q.body.quote.id, windowVersion: q.body.quote.windowVersion, idempotencyKey: key(), confirmation: 'approve' });
+    expect((await p.c.post<Any>(`/runs/${ak}/ai/line`, { decision: 'ak-release' })).body.line).toBeNull();
+    const q = await p.c.post<Any>(`/runs/${ak}/aajkikamai/quotes`, { platform: 'zomato', amountPaise: 100000 });
+    await p.c.post(`/runs/${ak}/aajkikamai/releases/confirm`, { quoteId: q.body.quote.id, payoutVersion: q.body.quote.payoutVersion, idempotencyKey: key(), confirmation: 'approve' });
     const rel = await p.c.post<Any>(`/runs/${ak}/ai/line`, { decision: 'ak-release' });
-    expect(rel.body.line).toBe('₹2,065 released. ₹45 held — Swiggy order #4821, under review.');
+    expect(rel.body.line).toBe('₹1,000 abhi mil gaye. Kal Zomato se ₹480, kul ₹1,340 aana baaki.');
     const jod = p.runId('jod-mismatch');
     const c = await p.c.post<Any>(`/runs/${jod}/jod/cases`, { fy: '2025-26' });
     await p.c.post(`/runs/${jod}/jod/cases/${c.body.taxCase.id}/import`, { sampleSet: 'complete' });

@@ -1,6 +1,6 @@
 import { rs } from '../../shared/money.js';
 import { allocate, seedBakiPay, openOld } from '../domain/bakipay.js';
-import { seedAk, summary } from '../domain/aajkikamai.js';
+import { earlyReleaseOffer, seedAk, summary } from '../domain/aajkikamai.js';
 import { buildDraft, newCase, reconcile, seedJod } from '../domain/jod.js';
 
 /** Startup check: the seeded fixtures still produce the contracted numbers. */
@@ -17,11 +17,12 @@ export function validateFixtures(): { ok: boolean; checked: number; problems: st
   expect('Anil full', allocate(b.customers.anil, 'FULL', undefined, false).amountPaise, rs(2000));
   expect('Kavita full', allocate(b.customers.kavita, 'FULL', undefined, false).amountPaise, rs(2001));
   const n = summary(seedAk('normal'));
-  expect('AK verified', n.verifiedPaise, rs(2340));
-  expect('AK cap', n.availablePaise, rs(2106));
-  const r = summary(seedAk('reversed'));
-  expect('AK reversed verified', r.verifiedPaise, rs(2295));
-  expect('AK reversed cap', r.availablePaise, rs(2065));
+  expect('AK expected', n.expectedPaise, rs(2340));
+  expect('AK confirmed received', n.confirmedPaise, rs(1480));
+  expect('AK outstanding', n.outstandingPaise, rs(860));
+  const tonight = seedAk('reversed');
+  expect('AK tonight due tomorrow', summary(tonight).expectedPaise, rs(2340));
+  expect('AK tonight early release limit', earlyReleaseOffer(tonight)?.maxPaise ?? 0, rs(1332));
   for (const sc of ['normal', 'mismatch'] as const) {
     const s = seedJod(sc);
     const c = newCase('x', '2025-26', 'now');

@@ -16,7 +16,7 @@ Start by inspecting the repository, its status, AGENTS.md or CLAUDE.md, package 
 
 Scope for this build, in order:
 1. BakiPay customer checkout, merchant view, successful payment and disputed cash payment.
-2. AajKiKamai verified earnings, explicit release, receipt and reversed-delivery exception.
+2. AajKiKamai next-morning payout tracking: per-platform expected amounts and windows, platform-confirmed destinations, credited vs sent vs overdue, and an optional early release.
 3. JOD record reconciliation, bonus confirmation, matched and unmatched TDS, review-ready return and an explicitly simulated verification flow.
 4. Shared app shell, evidence views, receipts, actual rehearsal timers, reset, and the stage console. Polish the three slices before adding any secondary features.
 
@@ -48,12 +48,12 @@ Finish by reporting the implementation, exact startup/reset/test commands, fixtu
 
 **Product promise:** Help people retrieve money they can substantiate and see what is still unresolved. Use the shared pattern **review a record → explain the next step → get explicit approval → record the outcome**, with a distinct owner and authority for each outcome.
 
-**One street, three scenes:** Ramesh pays at Sharma General Store in the morning, Imran releases part of his verified earnings that evening, and Imran prepares a tax return for the same historical filing-year fixture. Treat this as a stage narrative, with no cross-identity balance sharing. The app can share components and visual language while keeping the merchant’s and rider’s demo balances separate. JOD’s refund estimate belongs in its own status view.
+**One street, three scenes:** Ramesh pays at Sharma General Store in the morning, Imran checks which of his payouts landed the next morning (and can optionally take part of one early the night before), and Imran prepares a tax return for the same historical filing-year fixture. Treat this as a stage narrative, with no cross-identity balance sharing. The app can share components and visual language while keeping the merchant’s and rider’s demo balances separate. JOD’s refund estimate belongs in its own status view.
 
 | Module | Primary user and job | Outcome in this build | Evidence |
 |---|---|---|---|
 | BakiPay | Ramesh wants to settle today’s purchase and optionally clear old dues. Sharma wants the ledger reconciled. | Simulated payment receipt and updated khata | Checkout quote, line items, merchant review and receipt allocation |
-| AajKiKamai | Imran wants to pay for an urgent repair from verified earned proceeds. | Simulated platform-funded early settlement | Platform records, held/reversed entry and settlement receipt |
+| AajKiKamai | Imran wants to know which payout has landed, where each one goes, and which needs a check. | Next-morning payout tracker; optional platform-funded early release | Platform payout records, registered destinations, bank credit records and an early-release receipt |
 | JOD | Imran wants to understand his gross income, reconcile credits, and prepare his own return. | Review-ready demo filing summary and guided self-filing route | Statement rows, tax-record matches, rider confirmations and versioned rules |
 | Bharpai | Future shop owner wants to understand property policy terms and prepare evidence for an insurer. | Roadmap description | Synthetic policy and merchant evidence research described in §12 |
 | Wapas | Future payer needs status and resolution for a payment issue. | Roadmap description | Payment/settlement data and authorized-provider status |
@@ -68,8 +68,8 @@ Finish by reporting the implementation, exact startup/reset/test commands, fixtu
 | Sunita clears ₹500 after a ₹500 cash correction | Correction revises the old amount ₹1,150 → ₹650. The current ₹180 bill is still open. A later ₹500 payment allocates ₹180 to today and ₹320 to old dues, leaving ₹330 old dues. The earlier cash correction does not enter today’s totals. |
 | “Recovered today” ₹1,740 | Rename total to **Collected today ₹1,740** after the two payments. **Old dues recovered ₹1,260** and **Today’s purchases paid ₹480** are distinct counters. |
 | “One tap” checkout | Show meaningful consent to amount and allocation through a review/confirm action. In the stage narration, call it one explicit confirmation after review. Keep the optional current-bill-only choice visible. |
-| AajKiKamai reversal and rounding | ₹2,340 − ₹45 = ₹2,295 verified; 90% = ₹2,065.50. The demo explicitly floors releases to a whole rupee, yielding ₹2,065 and ₹230 verified retained. Show the separate ₹45 under review. Regular case pays ₹2,106 and retains ₹234. |
-| Rider’s urgency vs capped release | Rider can choose an amount within the available cap; default to the maximum in stage fixtures. ₹1,500 is the rider’s stated immediate need, not a mandatory withdrawal amount. |
+| AajKiKamai matching | A credit counts only on payout reference + verified destination + amount. Sent is not credited; a passed window is not a failure; a Bank B loan credit never counts. |
+| Early release | Optional, only where the platform offers it; whole rupees up to 90% of that platform’s next-day payout; deducted from that payout only after confirmation, once (₹1,000 → Zomato ₹480, total ₹1,340). |
 | JOD gross and refund | ₹7,20,000 from statements; ₹7,32,000 only after a separate ₹12,000 incentive is confirmed. For the explicitly seeded eligible, qualifying-digital-receipts case, 6% of ₹7,32,000 = ₹43,920 presumptive income and ₹0 is the fixture’s calculated tax. ₹3,960 is a conditional illustrative, matched-credit-based refund estimate. Unsupported profiles go to review. |
 | “₹1,560 now + ₹2,400 queued” | Show **₹1,560 matched** and **₹2,400 awaiting deductor confirmation**. With the fixture’s ₹0 tax, ₹1,560 is an illustrative estimate using matched credits only. Keep a task for the unmatched item. No refund schedule, revision, or additional claim is generated by this model. |
 | JOD about four minutes, 20–45 days | Four minutes is a draft-preparation target until timed. Remove promised refund dates from all screens. The official refund guide describes processing after e-verification and a pre-validated nominated bank account. Prototype cannot observe actual refund issuance. |
@@ -103,7 +103,7 @@ Finish by reporting the implementation, exact startup/reset/test commands, fixtu
 ### 4.2 Primary research plan
 
 - Merchant discovery: interview 5–8 kirana owners and 5–8 customers initially. Map where udhaar is recorded, when people are comfortable paying it, how cash is marked, how duplicate payments are corrected and what to infer when a till operator lacks permission.
-- Rider discovery: interview 8–12 multi-platform riders across different familiarity levels. Ask them to interpret an earnings breakdown and pending correction. Ask whether a ₹1,500 partial withdrawal beats a “take the maximum” default and when they want repayment or settlement information. Collect feedback on the language they actually use.
+- Rider discovery: interview 8–12 multi-platform riders across different familiarity levels. Ask how they check today whether yesterday’s payouts landed and in which account, how they tell a sent payout from a credited one, and whether an optional early release would change anything for them. Collect feedback on the language they actually use.
 - Tax input validation: recruit 10–20 riders for a limited pilot after review. Start with synthetic or redacted training cases. Ask a tax practitioner to verify the supported profile, test cases, year boundaries, statement differences and expected results. Agree which cases require specialist handling.
 - Insurance discovery: 3–5 merchants with a policy and 2–3 claims operations specialists. Test a policy excerpt and sample evidence checklist. Confirm policy, channel, permissions, document requirements and the usefulness of a draft packet.
 - Practical interview prompts: “Show me the last time you did this.” “Where did you look for the number?” “What would make you stop before confirming?” “Who can fix this discrepancy?” Ask people to explain the interface back in their own words. Record task-level outcomes with consent and omit tax, bank and insurance identifiers.
@@ -142,7 +142,7 @@ Test the final palette and component states against WCAG 2.2 AA. Use an original
 | `/demo` | Presenter | Start the demo from a clean normal scene |
 | `/bakipay/checkout/:checkoutRef` | Customer fixture persona | Review and confirm one payment option |
 | `/bakipay/merchant` | Sharma or staff | Review a cash dispute or check a receipt |
-| `/aajkikamai` | Rider | Review and approve a release |
+| `/aajkikamai` | Rider | Track tomorrow’s payouts; optional early release |
 | `/jod` | Rider | Add sample statements or resume review |
 | `/jod/review/:caseId` | Rider | Confirm record discrepancies |
 | `/jod/draft/:caseId` | Rider | Approve the reviewed draft and choose the filing handoff |
@@ -166,8 +166,8 @@ Test the final palette and component states against WCAG 2.2 AA. Use an original
 | BakiPay checkout | Sharma General Store; today’s bill ₹300; old dues ₹940; selectable **Pay ₹300 today** and **Review ₹1,240 total**; expandable ledger items | Default to “today only” or require choice. Stage uses the combined option visibly. Confirmation shows allocation and merchant. Success shows “Payment recorded” with receipt and matched merchant view. |
 | BakiPay cash dispute | “We’re checking your cash payment”; ₹500 cash mentioned, original and verified balances, current ₹180 separately | Customer can pay the undisputed current bill. Merchant can confirm or reject with reason. Updated client quote appears after refresh. |
 | BakiPay merchant | Collected today, old dues recovered, today’s purchases paid; latest receipts; needs-review queue | Review a cash payment with before/after ledger and separate historical correction. A projector split view can open customer and merchant windows side by side. |
-| AajKiKamai home | “Available to release”; amount; verified total; platform split; next settlement; amount entry or use maximum | “Review release” shows requested amount, ₹0 demo fee, destination and hold. Confirm updates one server receipt. |
-| AajKiKamai reversed | “₹45 under review”; source and order; verification update; new cap and retained amount | “See why” explains the reversal and expected next owner. “Open demo dispute” previews evidence references and requests explicit consent. Never require real location. |
+| AajKiKamai next morning | Summary (expected, confirmed received, outstanding), confirmed destinations, the payout that needs attention; rows grouped by destination | Tap a row: window, destination, last update, transfer reference, deliveries, next action (check status / open the platform’s payout settings). |
+| AajKiKamai tonight | “Need money tonight?” only where offered | Review shows released now, that platform’s revised amount tomorrow and the new total. Confirm creates one receipt and deducts once. |
 | JOD case start | “Prepare your return”; pick year with correct FY/AY wording; synthetic record chooser; what the draft includes | “Use sample records” starts the predictable judge case. Unsupported files/years show what samples are accepted and offer a path back. |
 | JOD reconciliation | “Review your records”; gross income and credits summary; rows for each source; one attention card | “Confirm incentive” requires pick included/separate/unsure. Open evidence previews side by side. Matched and unmatched amounts use icon and text. |
 | JOD draft | “Review-ready draft”; selected year and fixture form; income, included credits, estimated refund; remaining tasks | “Approve draft” records the version. “Go to official e-Filing” opens the real site only on click. “Simulate handoff” is clearly a separate demo action. |
@@ -215,29 +215,28 @@ Test the final palette and component states against WCAG 2.2 AA. Use an original
 
 ## 7. AajKiKamai specification
 
-**Service:** Display verified earnings, conditional cap, pending deductions and a single previously approved settlement command. Show where each rupee went. Production funding, authorization, reconciliation and categorization remain partner-dependent.
+**Updated 29 Nov 2026 (team requirements): next-morning payout tracking is the main journey.** The earlier weekly-payout release story (Swiggy/Rapido, ₹2,106 release, #4821 reversal) is retired.
 
-| Item | Normal | Reversed-delivery variant |
-|---|---:|---:|
-| Swiggy fixture | ₹1,480 / 38 deliveries | Gross ₹1,480, one reversed ₹45 / order #4821 |
-| Rapido fixture | ₹860 / 22 rides | ₹860 |
-| Gross shown | ₹2,340 | ₹2,340 |
-| Verified | ₹2,340 | ₹2,295 |
-| Available cap before any withdrawal | ₹2,106 | ₹2,065 |
-| Verified earnings retained after taking maximum | ₹234 | ₹230 |
-| Separate reversed/held earnings | ₹0 | ₹45 |
-| Starting demo balance | ₹120 | ₹120 in an independent run |
-| Demo balance after taking maximum | ₹2,226 | ₹2,185 |
+**Service:** Imran completes 30–40 deliveries today (fixture: 36) and expects each platform's eligible earnings tomorrow between 10 a.m. and noon IST. The rider immediately sees how much is expected, which bank account will receive it, how much has arrived, and which payout needs attention. Order count and payout window are demo facts. Same-day release is optional and independent of tracking.
 
-- Formula: `verifiedPaise` sums settled and eligible work; `capPaise = floor(verifiedPaise * 90 / 100 / 100) * 100` for the whole-rupee fixture rule. Subtract already released and reserved amounts for the same payout window, then clamp to zero. Use safe integer arithmetic. For example, BigInt division can implement this floor by dividing verifiedPaise × 90 by 10,000 and multiplying the result by 100. Convert only at a checked safe-integer boundary. Remaining verified earnings equal the verified total minus confirmed settlements, including prior releases. After a ₹1,500 release, label ₹840 as remaining verified and distinguish the ₹606 still eligible for early release from the ₹234 outside the cap. Track unavailable/reversed amounts separately.
-- Imran’s need is ₹1,500 (₹1,200 repair + ₹300 petrol) and the fixture’s next scheduled settlement is Tuesday. These are stage assumptions, not provider promises. Stage CTA uses ₹2,106 or ₹2,065 for precise demo arithmetic. The public-facing layout allows a whole-rupee partial release within bounds, including ₹1,500, and shows the remaining cap.
-- Quote from sorted eligible earnings IDs and a single payout window version. Re-check cap, newly reversed entries, pending reservations and duplicated IDs at confirmation. Include the ₹0 demo fee and destination in the review.
-- On provider pending reserve funds so another browser cannot spend them. On confirmed append one simulated release and update rider demo balance. On explicit failure release the reservation. Resolve unknown outcomes with a query/fixture response before taking another release. No timeout is used to silently mark success.
-- If a reversal arrives after a completed release, preserve the settled receipt and raise a reconciliation exception for finance review. Do not debit automatically, reopen the receipt, or leave a negative available amount.
-- Show the reversed source, order #4821, date and exact ₹45. The dispute can include synthetic order proof references after user approval. Disputed funds stay unavailable until a separately verified resolution. Under review status does not imply a guaranteed reinstatement.
-- Present normal and reversed scenes as independent scenario seeds unless you explicitly demonstrate the combined after-release reconciliation case. Each scene reset has a unique run ID so prior transactions cannot be carried across the cap unexpectedly.
+| Platform | Deliveries | Expected | Window (source) | Destination | Status at 12:05 p.m. IST |
+|---|---:|---:|---|---|---|
+| Zomato | 21 | ₹1,480 | 10:00–11:00 am (Zomato schedule) | Bank A ••4821 | Credited (bank record matched) |
+| CG | 9 | ₹600 | 10:00 am–12:00 pm (no CG schedule; general window) | Bank A ••4821 | Sent, awaiting credit confirmation |
+| XYZ | 6 | ₹260 | 10:30–11:30 am (XYZ schedule) | Bank A ••4821 | Expected window passed. Check payout status. |
 
-**States:** Eligible quote → Customer approved → Reserved → Processing → Confirmed or failed. Reversal versions apply independently to source earnings. Rider sees “Available”, “Retained”, and “Under review” with complete sums.
+Summary: **₹2,340 expected, ₹1,480 confirmed received, ₹860 outstanding.** Delivery amounts sum exactly to each payout; five earlier days of payouts are credited and matched.
+
+- **Per payout, store:** platform account reference, payout ID, masked bank destination, destination verification status, expected amount and window (per platform; the platform's own schedule wherever one exists), payout status, and transfer reference when available.
+- **Destination is per platform and the platform is the source of truth.** All three confirming Bank A ••4821 group under Bank A. A platform confirming a different account (e.g. Bank C ••3306) shows on its own row group. Missing destination or a pending bank change shows "Payout account unconfirmed" and directs the rider to that platform's payout settings; the destination refreshes when the platform confirms it. A dispatched payout keeps the destination it was sent to.
+- **Sent ≠ Credited.** "Sent" needs a dispatch report from the platform/provider. "Credited" needs a credit confirmation or a bank record matched on **payout reference + verified destination + amount**. Amount alone never matches.
+- **Bank B ••7730 carries a separate loan.** A loan credit there never counts toward gig earnings, even when its amount equals a platform payout (fixture: ₹600 = CG). A ₹600 UPI credit into Bank A with no payout reference is also not counted.
+- **Overdue ≠ failed.** A passed window prompts "Check payout status" with the platform; the answer ("still processing, not failed") is recorded on the row.
+- **Exactly once.** Status, credit and destination events carry ids and are applied once (database claim + state guard). A later CG credit confirmation updates only the CG row and the summary (₹2,080 confirmed, ₹260 outstanding); a duplicate or a second record of the same transfer changes nothing.
+- **Optional "Need money tonight?"** appears only when the platform supports early release in that scenario (fixture: Zomato, tonight, up to 90% of its next-day payout, whole rupees: ₹1,332). Review shows the amount released now and the revised amount due tomorrow from the same platform. The deduction applies only after confirmation, exactly once: a confirmed ₹1,000 makes Zomato ₹1,480 → ₹480; CG ₹600 and XYZ ₹260 unchanged; total due tomorrow ₹1,340. A declined release deducts nothing.
+- **Mobile:** summary first, then platform rows. Tapping a row reveals the expected window, masked destination, last update, transfer reference if available, the deliveries behind it, and the next action. Status labels are words plus an icon, readable without colour.
+
+**Scenes:** `ak-normal` = next morning 12:05 p.m. (tracking); `ak-reversed` = the night before, 8:40 p.m. (optional early release). Presenter events drive the variants (CG credit confirmation and its duplicate, CG bank record, Bank B loan credit, XYZ destination missing / bank change pending / Bank C / Bank A confirmed, XYZ sent).
 
 ## 8. JOD specification
 
@@ -341,7 +340,7 @@ Use a server-generated run ID and synthetic actor ownership. A presenter uses th
 | `CheckoutQuote` / `MerchantApproval` | Quote ID, input allocation, computed rows, total, ledger revision, explicit confirmed actor/time, expiry, approval role. Approval is scoped to exact quote and revision. |
 | `HistoricalCorrection` / `Dispute` | Disputed item, source reference, amount, explanation, review status, reviewer, effects and version link. Preserve initial evidence. |
 | `Payment` / `Receipt` | Command, quote, actor, mock provider reference, expected and confirmed total, allocations, timestamp, status. Unique confirmed payment per invoice attempt and unique receipt per successful command. Reject inconsistent settlement facts. |
-| `Earning` / `PayoutWindow` | Rider, platform, immutable record ID, eligible/reversed state, date/window, provider fixture source, amount, version. Unique provider record within the scope. |
+| `Payout` / `Delivery` / `BankCredit` | Platform, account reference, payout ID, masked destination + verification status, expected amount and window (with source), status (expected/sent/credited), transfer reference, credit evidence, version; deliveries summing to the payout; bank credits with classification (matched / unmatched / loan account). |
 | `SettlementQuote` / `Settlement` | Window version, requested amount and cap, held and retained amounts, documented fee, reservation, provider event, receipt, and confirmed timestamp. |
 | `TaxCase` / `SourceDocument` / `TaxSourceRow` | Rider, FY/AY and schema, synthetic profile, kind, file hash, source location, payer reference, period, gross, TDS and provenance. Duplicate imports can link to existing copy. |
 | `MatchReview` / `TaxDraft` | Source row IDs, proposed match status, rider choice, case and rule versions, included credits, blocked/unmatched fields, approval record and demo acknowledgment. |
@@ -378,10 +377,9 @@ Use path names already present if they provide an equivalent clean separation. T
 | `POST /api/bakipay/payments/:id/merchant-review` | Correct merchant | Confirm or reject high-value quote. Keep state if approval conflicts or quote expired. |
 | `GET /api/bakipay/payments/:id` | Matching customer or merchant | Return status and receipt with suitable scope. Safe after timeouts or reconnects. |
 | `POST /api/bakipay/disputes` / `POST /api/bakipay/disputes/:id/review` | Customer creates; scoped merchant resolves | Verify amounts, actor and ledger version, persist original and correction separately, refresh quote. |
-| `GET /api/aajkikamai/earnings` | Rider | Verified, unavailable, retained, already released and available amounts for one payout window. |
-| `POST /api/aajkikamai/releases/quote` / `POST /api/aajkikamai/releases/confirm` | Rider | Server cap, fee, revision and destination check, transactional reservation and one receipt. |
-| `GET /api/aajkikamai/releases/:id` | Rider | Status, confirmed amount, receipt, safe retry guidance. |
-| `POST /api/aajkikamai/disputes` | Rider | Explicit request with synthetic evidence refs, return submitted-for-review status. |
+| `GET /api/runs/:runId/aajkikamai` | Rider | Summary, payouts grouped by destination, deliveries, bank lines, history, early-release offer. |
+| `POST /api/runs/:runId/aajkikamai/payouts/:id/open` · `/check` · `/refresh-destination` | Rider | Record the identification stopping point; ask the platform for status; re-read the registered destination. |
+| `POST /api/runs/:runId/aajkikamai/quotes` / `.../releases/confirm` / `GET .../releases/:id` | Rider | Optional early release: platform offer and limit, destination check, idempotent confirm, deduction after confirmation, one receipt. |
 | `POST /api/jod/cases` / `GET /api/jod/cases/:id` | Rider | Bind FY/AY pair and approved fixture scope. Return source, case and draft status. |
 | `POST /api/jod/cases/:id/import` | Rider | Accept an allowlisted sample selector or validated synthetic sample in safe parser. Return match candidates and evidence. |
 | `POST /api/jod/cases/:id/confirmations` | Rider | Confirm exactly one disputed field, with exact record and version. Persist change and update unresolved states. |
@@ -432,7 +430,7 @@ Example confirmation request and result shape, for the normal demo case:
 | Journey | AI contribution | Deterministic or human authority | Reliable fallback |
 |---|---|---|---|
 | BakiPay | Explains how today's bill and old dues split, summarises cash-dispute evidence | User chooses option, merchant corrects eligible records, server commits known amounts | Template from exact authoritative breakdown |
-| AajKiKamai | Explains eligibility, cap, retained amount or reversal in simple language | Server owns quote, available balance and release; rider authorizes | Template rendered from typed settlement quote and reason |
+| AajKiKamai | Explains which payouts landed, which were sent, which need a check (or what tonight’s release changes) | Server owns statuses, matching, amounts and the release; rider authorizes | Canned line built from code-computed amounts |
 | JOD | Extracts structured candidate fields from known synthetic documents, suggests a likely duplicate or incentive relationship, explains source-backed discrepancies | Rules generate reconciliation candidate set and calculate amounts; taxpayer confirms material facts; the app routes unsupported cases | Local fixture parser, matching rule/metadata, reviewed English/Hinglish copy |
 | Bharpai roadmap | Plain-language policy Q&A plus clause-linked checklist, later | Merchant identifies incident and checks evidence. Insurer owns determination and outcome | Grounded policy excerpts and checklist |
 
@@ -490,12 +488,12 @@ This is a tested prototype, not a static deck. Run checks before calling a modul
 | BK-05 | Under/at/above approval threshold | At ₹2,000 flows normally and above amount requires merchant approval |
 | BK-06 | Stale invoice, repeated confirm or timeout | Refresh plus new consent when stale; same successful command and single receipt on retry |
 | BK-07 | Anonymous scan or wrong persona | No access to another person’s prior dues; payment approval requires correct ownership |
-| AK-01 | Clean start, request max | ₹2,106 release, ₹234 retained, demo balance ₹2,226 |
-| AK-02 | Clean start, request ₹1,500 | Correct release and remaining cap ₹606, remaining verified total ₹840, including ₹234 outside the early-release cap |
-| AK-03 | Reversed ₹45 seeded | Verified ₹2,295, release ₹2,065, retained ₹230, reversed ₹45, demo balance ₹2,185 |
-| AK-04 | Concurrent requests or duplicate key | Reservations and unique keys prevent cap violations, repeated success and duplicate credits |
-| AK-05 | Reversal after previous confirmed release | Preserve receipt and route reconciliation without creating a negative cap or debit |
-| AK-06 | Provider failure, retry, missing source | Clear localized states, safe refresh, reservation finalised or released appropriately |
+| AK-01 | 12:05 p.m. fixture | ₹2,340 expected, ₹1,480 confirmed, ₹860 outstanding; Zomato credited, CG sent, XYZ window passed; all to Bank A ••4821 |
+| AK-02 | Later CG credit confirmation, duplicates | CG credited once; ₹2,080 / ₹260; repeats and a second record of the same transfer change nothing |
+| AK-03 | Same-amount loan credit in Bank B | Listed, never counted; CG stays sent |
+| AK-04 | Missing destination, pending bank change, different account | “Payout account unconfirmed” + platform settings; refresh on confirmation; own row group for Bank C |
+| AK-05 | Overdue payout | Status check, “not failed”; later dispatch shows Sent, never Credited |
+| AK-06 | Optional early release | ₹1,000 → Zomato ₹480, CG ₹600, XYZ ₹260, total ₹1,340; deducted after confirmation, once; decline deducts nothing |
 | JD-01 | Correct year with seeded statements | ₹7,20,000 before incentive, ₹7,32,000 after separate confirmation, statement TDS ₹3,960 |
 | JD-02 | Incentive already included | ₹7,20,000 gross, no duplicate; reopen review if evidence changes |
 | JD-03 | Full demo, supported synthetic profile | ITR-4 demo with reason, ₹43,920 indicative income and demo tax ₹0, estimate ₹3,960 |
@@ -527,7 +525,7 @@ This is a tested prototype, not a static deck. Run checks before calling a modul
 |---|---|---|
 | 0. Repo and fixture ledger | Read existing files. Define one testable money utility and scenario seed. Verify source inputs and calculated sample values. Establish status copy vocabulary. | Mehul and Ritik align on spec. |
 | 1. BakiPay vertical slice | Quote → approve → receipt → merchant view → dispute/correction. Add tests for checkout options and held amount. See phone and desktop renders. | Mehul UI and cue, Ritik data/API/QA. |
-| 2. AajKiKamai vertical slice | Verified records → quote → reserve → release → receipt, normal and reversed. Test repeat requests and audit trail. | Same. |
+| 2. AajKiKamai vertical slice | Payout records → destinations → matching → summary and rows; optional quote → confirm → receipt. Test duplicates, overdue, loan credit and audit trail. | Same. |
 | 3. JOD vertical slice | Load records → reconcile → approve draft → simulate receipts/status and official handoff link. Test tax-year gate and source mismatch. | Same. |
 | 4. Coherence and rehearsal | Implement results and roadmap, EN/Hinglish coverage, visual refinement and device checks. Run full flow with network disabled. Record actual results. | Mehul presenter; Ritik reset, logs, failure recovery. |
 | 5. Stretch | Add optional runtime LLM grounded explanations and a short Bharpai future-facing screen if scope allows. Re-run deterministic mode after any feature change. | Only after required flows pass. |
@@ -596,7 +594,7 @@ Useful pilot measures: merchant checkout option uptake and old dues recovered (e
 | Journey | Start both runs here | End both runs here | Record in the report |
 |---|---|---|---|
 | BakiPay | Same customer sees today’s bill and the same available source data. | Accurate allocation recorded and receipt visible. | Seconds to receipt, achieved/failed outcome, correction required, old and current dues allocated. |
-| AajKiKamai | Same rider receives two sample earning records and the same reversal variant. | Accurate available amount and hold identified, release decision reviewed. Where feasible, record simulator receipt confirmation in a separate end-to-end measure. | Decision/review time, errors and available/retained reconciliation. Record the fixture’s scheduled settlement lag separately from usability timing. |
+| AajKiKamai | Same rider records: three platform payout screens and the same bank statement lines (incl. the Bank B loan credit and the ₹600 UPI). | Stopping point: the outstanding payout that needs attention (XYZ ₹260) and its bank destination (Bank A ••4821) are named. In the app this is opening that row. | Time to identify, plus errors (e.g. counting the Bank B ₹600 or the UPI ₹600 as CG). |
 | JOD | Same rider or evaluator receives the same statements, tax records and assumptions. | Review-ready draft validated against predetermined ground truth. | Time to ready draft, candidate/correction count, eligible vs unsupported, TDS matched and unresolved. Filing/handoff time is a separate measure. |
 
 Pair baseline and prototype on identical inputs, staff help and endpoint. Run three practice comparisons if time allows. Alternate the order or state the practice effect, report median and individual runs, and record observation count. Track time from an explicit start to a defined system event or operator-recorded endpoint. If no baseline or no endpoint, show “Baseline pending” or “Task incomplete” with what happened, without computing a percentage. If showing a compressed JOD demo on stage, use a separately labelled timed rehearsal figure with run count. Use genuine clock readings and synthetic money. Track no approvals through staged screenshots.
@@ -604,7 +602,7 @@ Pair baseline and prototype on identical inputs, staff help and endpoint. Run th
 | Proposed targets from the PDF | Correct label before measuring |
 |---|---|
 | 22 seconds BakiPay | Target to confirmed demo receipt under the stage scenario. |
-| ~8 seconds AajKiKamai | Target to a demo settlement receipt. For comparable manual timing, use the common review endpoint and show the receipt timing separately. |
+| ~8 seconds AajKiKamai | Target to identify the outstanding payout and its bank destination (row opened). Manual uses the same records and stopping point. |
 | ~4 minutes JOD | Target from identical records available to review-ready draft. |
 | 3m40s, 6 days, 2–3 days, and cited ₹999 fee | Unverified prior baseline assumptions. Six days is schedule context in the fictional case. Keep fee and timing comparisons out of headline claims until measured or sourced. |
 
@@ -617,8 +615,8 @@ Pair baseline and prototype on identical inputs, staff help and endpoint. Run th
 | Opening | Mehul | Demo banner and three scene links, synthetic data notice | “On one Mumbai street, the same problem shows up three ways. People can see what they’re owed, but getting to the next step takes work.” |
 | BakiPay normal | Mehul | Scan simulation, choose today+old dues, review total, confirm, show merchant receipt | “₹1,240 is the payment. ₹940 of it clears old dues.” |
 | BakiPay exception | Mehul and Ritik | Open Sunita dispute, record merchant verification, confirm new split | “Sunita’s past cash payment is recorded before the total changes.” |
-| AajKiKamai normal | Mehul | Verified earnings, available cap, review and confirm release | “₹2,106 is available in this fixture. ₹234 stays for the scheduled settlement.” |
-| AajKiKamai exception | Ritik | Switch independent run to reversed #4821 | “The ₹45 reversal has its own status. We show it separately and recalculate the amount available.” |
+| AajKiKamai next morning | Mehul | Summary, then open the XYZ row, check status | “₹1,480 landed in Bank A. CG says sent, not credited yet. XYZ is late, so we check — late isn’t failed.” |
+| AajKiKamai tonight (optional) | Ritik | Need money tonight? ₹1,000 from Zomato | “₹1,000 now; Zomato tomorrow drops to ₹480, total ₹1,340. Nothing else changes.” |
 | JOD normal | Mehul | Pick same-period files, inspect source match, confirm bonus, open ready draft | “The rider can see which statement supports each number and review it before filing.” |
 | JOD exception | Mehul | Show matched ₹1,560 and unresolved ₹2,400, record acknowledgment | “That credit needs confirmation before the rider includes it.” |
 | Close | Mehul | Result card; roadmap mention Bharpai | “The same pattern can help a shop owner prepare an insurance claim. The live prototype shows the three journeys we measured.” |
@@ -627,7 +625,7 @@ Pair baseline and prototype on identical inputs, staff help and endpoint. Run th
 
 > I’m Mehul from Team Akshar. On one street in Mumbai, Sharma tracks old customer dues, and Imran earns across delivery apps. Both have records. The hard part is turning those records into the right next step.  
 >   
-> BakiPay shows today’s bill and old dues in one checkout, and gives the customer a choice. AajKiKamai shows verified earnings, what Imran can release in this demo, and what is still under review. JOD compares his payout statements with tax records so he can check a return before filing it himself.  
+> BakiPay shows today’s bill and old dues in one checkout, and gives the customer a choice. AajKiKamai shows Imran which payouts landed, where each one goes, and which one needs a check. JOD compares his payout statements with tax records so he can check a return before filing it himself.  
 >   
 > Across all three journeys, AI explains the evidence, the software checks the numbers, and the person approves the action. We time the same task manually and in the prototype. Bharpai is our next journey for shop insurance. This is Paisa Wapas.
 

@@ -1,93 +1,215 @@
 import { expect, test } from '@playwright/test';
-import { api, freshStage, seeMoney, shot } from './fixtures';
+import { api, freshStage, shot } from './fixtures';
+
+const inject = (context: import('@playwright/test').BrowserContext, runId: string, action: string) => api(context, 'POST', `/demo/runs/${runId}/inject`, { action });
 
 test.describe('AajKiKamai', () => {
-  test('AK-01 one tap releases ₹2,106 (₹0 fee, ₹234 stays); wallet ₹2,226; paying the mechanic ₹1,500 leaves ₹726', async ({ page, context }, info) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message)); // regression: the count-up must never crash the page
-    const { run } = await freshStage(context);
-    await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
-    await expect(page.getByRole('heading', { name: 'Your earnings' })).toBeVisible();
-    await expect(page.getByText('Verified by platform records (synthetic)')).toBeVisible();
-    await seeMoney(page, '₹2,340');
-    await expect(page.getByText('Payout lands Tue 1 Dec (fixture schedule), 6 days away.')).toBeVisible();
-    await expect(page.getByText('90% now · ₹234 stays till Tuesday · ₹0 fee · not a loan → Demo balance · Imran')).toBeVisible();
-    await shot(page, info, 'ak-home', true);
-    await page.getByRole('button', { name: 'Release ₹2,106' }).click();
-    await expect(page.getByRole('heading', { name: '₹2,106 released' })).toBeFocused();
-    const receipt = page.locator('.receipt');
-    await expect(receipt).toContainText('₹2,226');
-    await expect(receipt).toContainText('DEMO-AK-001');
-    await expect(page.getByText("₹2,106 released. ₹234 held till Tuesday's settlement. 0 fee. 0 loan.")).toBeVisible();
-    await expect(page.getByText('AI suggestion').first()).toBeVisible();
-    await shot(page, info, 'ak-receipt', true);
-    await page.getByRole('button', { name: 'Pay mechanic ₹1,500' }).click();
-    await expect(page.getByText('Paid. You work tomorrow.')).toBeVisible();
-    await expect(page.getByText(/Wallet now ₹726/)).toBeVisible();
-    const v = await api(context, 'GET', `/runs/${run('ak-normal')}/aajkikamai`);
-    expect(v.rider.balancePaise).toBe(72600);
-    expect(errors).toEqual([]);
-  });
-
-  test('AK-02 a ₹1,500 release leaves ₹606 available and ₹234 for settlement', async ({ page, context }, info) => {
-    const { run } = await freshStage(context);
-    await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
-    await page.getByRole('button', { name: 'Release a different amount' }).click();
-    await page.getByRole('button', { name: /₹1,500 · bike repair/ }).click();
-    await page.getByRole('button', { name: 'Review release' }).click();
-    const after = page.locator('dl.kv').filter({ hasText: 'Still available to release' });
-    await expect(after).toContainText('₹606');
-    await expect(after).toContainText('₹234');
-    await expect(after).toContainText('₹840');
-    await shot(page, info, 'ak-review');
-    await page.getByRole('button', { name: 'Release ₹1,500' }).click();
-    await expect(page.getByRole('heading', { name: '₹1,500 released' })).toBeVisible();
-    await page.getByRole('button', { name: 'Back to earnings' }).click();
-    await expect(page.getByRole('button', { name: 'Release ₹606' })).toBeVisible();
-  });
-
-  test('AK-03 reversed ₹45 is held and named; ₹2,065 released; ₹230 stays; dialog focus returns; dispute needs consent', async ({ page, context }, info) => {
-    const { run } = await freshStage(context);
-    await page.goto(`/aajkikamai?run=${run('ak-reversed')}`);
-    const hold = page.locator('.hold-card');
-    await expect(hold).toContainText('1 delivery held: Swiggy order #4821 · ₹45');
-    await expect(hold).toContainText('A ₹45 delivery was reversed. That amount is under review (order #4821');
-    await expect(page.getByRole('button', { name: 'Release ₹2,065' })).toBeVisible();
-    await expect(page.getByText(/₹45 held · rest released/)).toBeVisible();
-    await shot(page, info, 'ak-reversed-home', true);
-    const why = page.getByRole('button', { name: 'See why' });
-    await why.click();
-    await expect(page.getByRole('dialog', { name: 'Why is ₹45 on hold?' })).toContainText('₹2,295');
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(why).toBeFocused();
-    await page.getByRole('button', { name: 'Open demo dispute' }).click();
-    const d = page.getByRole('dialog', { name: /Dispute reversal of order #4821/ });
-    await d.getByRole('button', { name: 'Submit for review' }).click();
-    await expect(d.getByRole('alert')).toContainText('Tick the box');
-    await d.getByRole('checkbox').check();
-    await d.getByRole('button', { name: 'Submit for review' }).click();
-    await expect(hold).toContainText('Dispute ref #4821 filed');
-    await page.getByRole('button', { name: 'Release ₹2,065' }).click();
-    await expect(page.getByRole('heading', { name: '₹2,065 released' })).toBeVisible();
-    const receipt = page.locator('.receipt');
-    await expect(receipt).toContainText('₹2,185');
-    await expect(receipt).toContainText('₹230');
-    await expect(receipt).toContainText('₹45');
-  });
-
-  test('AK-06 a declined release says no money moved and frees the amount', async ({ page, context }) => {
+  test('AK-01 next morning 12:05: summary first (₹2,340 / ₹1,480 / ₹860), rows under Bank A ••4821, XYZ needs a status check, details on tap', async ({ page, context }, info) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const { run } = await freshStage(context);
-    await api(context, 'POST', `/demo/runs/${run('ak-normal')}/provider`, { nextOutcome: 'DECLINE' });
     await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
-    await page.getByRole('button', { name: 'Release ₹2,106' }).click();
-    await expect(page.getByRole('heading', { name: "The release didn't go through" })).toBeVisible();
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: 'Your earnings' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Release ₹2,106' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: "Today's payouts" })).toBeVisible();
+    await expect(page.getByText('Mon 30 Nov · 12:05 pm IST')).toBeVisible();
+    await expect(page.getByText('Imran · 36 deliveries yesterday')).toBeVisible();
+    const sum = page.getByRole('region', { name: 'Payout summary' });
+    await expect(sum).toContainText('Expected');
+    await expect(sum).toContainText('₹2,340');
+    await expect(sum).toContainText('Confirmed received');
+    await expect(sum).toContainText('₹1,480');
+    await expect(sum).toContainText('Outstanding');
+    await expect(sum).toContainText('₹860');
+    await expect(sum).toContainText('All 3 platforms confirmed Bank A ••4821');
+    await expect(sum).toContainText('Needs attention: XYZ ₹260');
+    // summary before the platform rows
+    const sumBox = (await sum.boundingBox())!;
+    const rowsBox = (await page.getByRole('heading', { name: 'By platform' }).boundingBox())!;
+    expect(sumBox.y).toBeLessThan(rowsBox.y);
+    const zomato = page.getByRole('button', { name: /^Zomato/ });
+    const cg = page.getByRole('button', { name: /^CG/ });
+    const xyz = page.getByRole('button', { name: /^XYZ/ });
+    await expect(zomato).toContainText('Credited');
+    await expect(cg).toContainText('Sent, awaiting credit confirmation');
+    await expect(xyz).toContainText('Expected window passed. Check payout status.');
+    await expect(page.getByText('Zomato ₹1,480 aa gaya. CG ₹600 bheja gaya, bank confirmation baaki. XYZ ₹260 ka time nikal gaya, status check karein.')).toBeVisible();
+    await shot(page, info, 'ak-summary', true);
+    await expect(xyz).toHaveAttribute('aria-expanded', 'false');
+    await xyz.click();
+    await expect(xyz).toHaveAttribute('aria-expanded', 'true');
+    const d = page.locator('#akd-PO-XYZ-1130');
+    await expect(d).toContainText('10:30 am–11:30 am IST · XYZ\'s schedule');
+    await expect(d).toContainText('Bank A ••4821 · confirmed by XYZ');
+    await expect(d).toContainText('Not yet (the platform has not sent it)');
+    await expect(d).toContainText('XYZ-STL-55102');
+    await expect(d).toContainText('That does not mean the transfer failed');
+    await shot(page, info, 'ak-row-expanded', true);
+    await d.getByRole('button', { name: 'Check payout status' }).click();
+    await expect(d).toContainText('XYZ payout batch still processing. It has not failed.');
+    await expect(xyz).toContainText('Expected window passed. Check payout status.');
+    await zomato.click();
+    const zd = page.locator('#akd-PO-ZOMATO-1130');
+    await expect(zd).toContainText('UTR-ZMT-3011-0042');
+    await expect(zd).toContainText('Bank record matched on payout reference, account and amount');
+    await zd.getByRole('button', { name: 'See 21 deliveries · ₹1,480' }).click();
+    const trips = zd.getByRole('table', { name: 'Zomato deliveries' });
+    await expect(trips.locator('tbody tr')).toHaveCount(21);
+    await expect(trips.locator('tfoot')).toContainText('₹1,480');
+    await expect(page.getByRole('heading', { name: 'Recent payouts' })).toBeVisible();
+    await cg.click();
+    await expect(page.locator('#akd-PO-CG-1130')).toContainText('Sent is not the same as credited');
     expect(errors).toEqual([]);
+  });
+
+  test('AK-02 a Bank B loan credit of the same ₹600 is shown but never counted; a later CG credit confirmation updates CG and the summary once', async ({ page, context }, info) => {
+    const { run } = await freshStage(context);
+    const r = run('ak-normal');
+    await page.goto(`/aajkikamai?run=${r}`);
+    await expect(page.getByRole('heading', { name: "Today's payouts" })).toBeVisible();
+    const bank = page.locator('.ak-bank');
+    await expect(page.getByRole('heading', { name: 'Bank credits today' })).toBeVisible();
+    await expect(bank.locator('li').nth(0)).toContainText('Counted: Zomato payout');
+    await expect(bank.locator('li').nth(1)).toContainText('UPI/SAMEER K/rent share');
+    await expect(bank.locator('li').nth(1)).toContainText('Not counted: no payout reference');
+    await expect(bank.locator('li').nth(2)).toContainText('Bank B ••7730');
+    await expect(bank.locator('li').nth(2)).toContainText('Not counted: loan account');
+    await inject(context, r, 'loan-credit-bank-b');
+    await expect(bank.locator('li')).toHaveCount(4);
+    await expect(bank.locator('li').nth(3)).toContainText('LOAN DISBURSAL LN-2291 TRANCHE 2');
+    await expect(bank.locator('li').nth(3)).toContainText('Not counted: loan account');
+    const sum = page.getByRole('region', { name: 'Payout summary' });
+    await expect(sum).toContainText('₹1,480');
+    await expect(sum).toContainText('₹860');
+    await expect(page.getByRole('button', { name: /^CG/ })).toContainText('Sent, awaiting credit confirmation');
+    await shot(page, info, 'ak-loan-ignored', true);
+    const first = await inject(context, r, 'cg-credit-confirmed');
+    const dup = await inject(context, r, 'cg-credit-confirmed');
+    expect(first.result.applied).toBe(true);
+    expect(dup.result.duplicate).toBe(true);
+    await expect(page.getByRole('button', { name: /^CG/ })).toContainText('Credited');
+    await expect(sum).toContainText('₹2,080');
+    await expect(sum).toContainText('₹260');
+    await expect(page.getByRole('button', { name: /^XYZ/ })).toContainText('Expected window passed');
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Payout summary' })).toContainText('₹2,080');
+    const v = await api(context, 'GET', `/runs/${r}/aajkikamai`);
+    expect(v.summary).toMatchObject({ confirmedPaise: 208000, outstandingPaise: 26000 });
+  });
+
+  test('AK-03 missing destination → "Payout account unconfirmed" and XYZ settings; platform confirmation refreshes; a different account gets its own group', async ({ page, context }, info) => {
+    const { run } = await freshStage(context);
+    const r = run('ak-normal');
+    await inject(context, r, 'xyz-dest-missing');
+    await page.goto(`/aajkikamai?run=${r}`);
+    const sum = page.getByRole('region', { name: 'Payout summary' });
+    await expect(sum).toContainText('Zomato, CG confirmed Bank A ••4821');
+    await expect(sum).toContainText('XYZ: payout account unconfirmed');
+    await expect(page.getByRole('heading', { name: /Payout account unconfirmed/ })).toBeVisible();
+    const xyz = page.getByRole('button', { name: /^XYZ/ });
+    await expect(xyz).toContainText('Payout account unconfirmed');
+    await xyz.click();
+    await expect(page.locator('#akd-PO-XYZ-1130')).toContainText('None confirmed with XYZ');
+    const open = page.getByRole('button', { name: 'Open XYZ payout settings' });
+    await open.click();
+    const dlg = page.getByRole('dialog', { name: 'XYZ payout settings' });
+    await expect(dlg).toContainText('XYZ driver app → Earnings → Payout account');
+    await dlg.getByRole('button', { name: 'Check again with XYZ' }).click();
+    await expect(dlg).toContainText('XYZ still shows the payout account as unconfirmed.');
+    await shot(page, info, 'ak-unconfirmed');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await inject(context, r, 'xyz-dest-confirmed');
+    await expect(sum).toContainText('All 3 platforms confirmed Bank A ••4821');
+    await expect(page.getByRole('button', { name: /^XYZ/ })).toContainText('Expected window passed. Check payout status.');
+    await inject(context, r, 'xyz-registered-bank-c');
+    await expect(sum).toContainText('XYZ confirmed Bank C ••3306');
+    await expect(page.getByRole('heading', { name: /Bank C ••3306/ })).toBeVisible();
+    await shot(page, info, 'ak-two-accounts', true);
+  });
+
+  test('AK-04 keyboard: Tab reaches each row, Enter and Space toggle details', async ({ page, context }, info) => {
+    test.skip(info.project.name === 'phone', 'keyboard pass runs on desktop');
+    const { run } = await freshStage(context);
+    await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
+    await expect(page.getByRole('heading', { name: "Today's payouts" })).toBeFocused();
+    const rows = [page.getByRole('button', { name: /^Zomato/ }), page.getByRole('button', { name: /^CG/ }), page.getByRole('button', { name: /^XYZ/ })];
+    for (const row of rows) {
+      for (let i = 0; i < 25 && !(await row.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+      await expect(row).toBeFocused();
+    }
+    await page.keyboard.press('Enter');
+    await expect(rows[2]).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'See 6 deliveries · ₹260' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Check payout status', exact: true })).toBeFocused();
+    await shot(page, info, 'kbd-ak-rows');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(rows[2]).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(rows[2]).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('AK-05 tonight: "Need money tonight?" only for Zomato; confirmed ₹1,000 → Zomato tomorrow ₹480, CG ₹600, XYZ ₹260, total ₹1,340', async ({ page, context }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const { run } = await freshStage(context);
+    const r = run('ak-reversed');
+    await page.goto(`/aajkikamai?run=${r}`);
+    await expect(page.getByRole('heading', { name: 'Due tomorrow, 10 am–noon' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Need money tonight?' })).toBeVisible();
+    await expect(page.getByText("Zomato can send part of tomorrow's ₹1,480 tonight, up to ₹1,332. ₹0 fee. Not a loan.")).toBeVisible();
+    await expect(page.getByText('CG and XYZ pay tomorrow as usual.')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^CG/ })).toContainText('Expected 10:00 am–12:00 pm IST');
+    await shot(page, info, 'ak-tonight', true);
+    await page.getByRole('button', { name: '₹1,000', exact: true }).click();
+    await page.getByRole('button', { name: 'Review release' }).click();
+    await expect(page.getByRole('heading', { name: 'Review early release' })).toBeVisible();
+    const kv = page.locator('dl.ak-tomorrow');
+    await expect(kv).toContainText('Zomato tomorrow');
+    await expect(kv).toContainText('₹480');
+    await expect(kv).toContainText('CG tomorrow');
+    await expect(kv).toContainText('₹600');
+    await expect(kv).toContainText('₹260');
+    await expect(kv).toContainText('₹1,340');
+    await shot(page, info, 'ak-release-review');
+    // nothing deducted before confirmation
+    expect((await api(context, 'GET', `/runs/${r}/aajkikamai`)).summary.expectedPaise).toBe(234000);
+    await page.getByRole('button', { name: 'Release ₹1,000 now' }).click();
+    await expect(page.getByRole('heading', { name: '₹1,000 released' })).toBeFocused();
+    const receipt = page.locator('.receipt');
+    await expect(receipt).toContainText('DEMO-AK-001');
+    await expect(receipt).toContainText('₹480');
+    await expect(receipt).toContainText('₹1,340');
+    await expect(page.getByText('₹1,000 abhi mil gaye. Kal Zomato se ₹480, kul ₹1,340 aana baaki.')).toBeVisible();
+    await shot(page, info, 'ak-release-receipt', true);
+    await page.getByRole('button', { name: 'Back to payouts' }).click();
+    const sum = page.getByRole('region', { name: 'Payout summary' });
+    await expect(sum).toContainText('₹1,340');
+    await expect(sum).toContainText('was ₹2,340');
+    await expect(sum).toContainText('Released tonight');
+    await expect(page.getByRole('heading', { name: 'Need money tonight?' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Zomato/ })).toContainText('₹480');
+    const v = await api(context, 'GET', `/runs/${r}/aajkikamai`);
+    expect(v.payouts.map((x: { expectedPaise: number }) => x.expectedPaise)).toEqual([48000, 60000, 26000]);
+    expect(v.releases).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('AK-06 a declined early release says no money moved and leaves tomorrow unchanged', async ({ page, context }) => {
+    const { run } = await freshStage(context);
+    const r = run('ak-reversed');
+    await api(context, 'POST', `/demo/runs/${r}/provider`, { nextOutcome: 'DECLINE' });
+    await page.goto(`/aajkikamai?run=${r}`);
+    await page.getByLabel('Amount in rupees').fill('1000');
+    await page.getByRole('button', { name: 'Review release' }).click();
+    await page.getByRole('button', { name: 'Release ₹1,000 now' }).click();
+    await expect(page.getByRole('heading', { name: "The release didn't go through" })).toBeVisible();
+    await expect(page.getByText('No money moved and tomorrow’s payout is unchanged.')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Need money tonight?' })).toBeVisible({ timeout: 15000 });
+    expect((await api(context, 'GET', `/runs/${r}/aajkikamai`)).summary.expectedPaise).toBe(234000);
   });
 });
 
@@ -148,7 +270,7 @@ test.describe('JOD', () => {
     await expect(st).toContainText('Demo verified');
     await shot(page, info, 'jod-verified', true);
     const ak = await api(context, 'GET', `/runs/${run('ak-normal')}/aajkikamai`);
-    expect(ak.rider.balancePaise).toBe(12000);
+    expect(ak.summary.expectedPaise).toBe(234000); // JOD never touches AajKiKamai money
   });
 
   test('JD-02 "Already in the total" keeps ₹7,20,000; "Need to verify" blocks approval', async ({ page, context }) => {

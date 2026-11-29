@@ -31,7 +31,7 @@ On the JOD success screen, after the demo e-verification: "Keep it in your bank,
 
 > I'm Mehul from Team Akshar. On one street in Mumbai, Sharma tracks old customer dues, and Imran earns across delivery apps. Both have records. The hard part is turning those records into the right next step.
 >
-> BakiPay shows today's bill and old dues in one checkout, and gives the customer a choice. AajKiKamai shows verified earnings, what Imran can release in this demo, and what is still under review. JOD compares his payout statements with tax records so he can check a return before filing it himself.
+> BakiPay shows today's bill and old dues in one checkout, and gives the customer a choice. AajKiKamai shows Imran which of yesterday's payouts have landed, which bank account each platform will pay, and which one needs a check. JOD compares his payout statements with tax records so he can check a return before filing it himself.
 >
 > Across all three journeys, AI explains the evidence, the software checks the numbers, and the person approves the action. We time the same task manually and in the prototype. Bharpai is our next journey for shop insurance. This is Paisa Wapas.
 
@@ -50,8 +50,9 @@ Run from `http://localhost:4173/stage`. Each line goes with the tab and case nam
 | Opening | "On one Mumbai street, the same problem shows up three ways. People can see what they're owed, but getting to the next step takes work." |
 | BakiPay normal | "₹1,240 is the payment. ₹940 of it clears old dues." |
 | BakiPay exception | "Sunita's past cash payment is recorded before the total changes." |
-| AajKiKamai normal | "₹2,106 is available in this fixture. ₹234 stays for the scheduled settlement." |
-| AajKiKamai exception | "The ₹45 reversal has its own status. We show it separately and recalculate the amount available." |
+| AajKiKamai next morning | "₹2,340 expected, ₹1,480 confirmed in Bank A. CG says sent; that isn't credited yet. XYZ's window passed, so we check — late isn't failed." |
+| AajKiKamai Bank B | "₹600 landed in Bank B — that's his loan account, so it never counts, even though CG is also ₹600." |
+| AajKiKamai tonight (optional) | "If Zomato offers it, ₹1,000 tonight; tomorrow's Zomato payout drops to ₹480, and nothing else changes." |
 | JOD normal | "The rider can see which statement supports each number and review it before filing." |
 | JOD exception | "That credit needs confirmation before the rider includes it." |
 | Raksha | See the Raksha section above. |
@@ -86,8 +87,9 @@ These appear in the final plan PDF or the new master file (§3, §4, §8, §12, 
 | Does BakiPay force repayment? | No. The customer can pay today only. They see the old balance, its items and each allocation before approving. A disputed portion goes into review and can't be collected. |
 | Why AI? | To write the one line that helps a person decide: the suggestion, the dispute explanation, what was released and why, what didn't match. The model writes words only. Every amount it mentions is checked against the engine, and a canned line takes over if it is slow, wrong or offline. |
 | What if AI guesses? | A line with an amount the engine didn't compute is thrown away and the canned line is shown. The server owns amounts and eligibility. No model output can change a number. |
-| Is AajKiKamai a loan? | The prototype assumes verified, platform-funded settlement and moves only simulated balances. A live product would need contracts, funds-flow validation and a regulatory assessment specific to the structure. |
-| What if a payout is reversed? | We mark the reversed entry separately, recompute the available amount before release, and send any after-release change to finance review without debiting the rider. |
+| Is AajKiKamai a loan? | No. The main journey is tracking: what each platform owes, where it will land, and what has landed. The optional early release is part of the rider's own next-day payout, offered only where the platform supports it, and in the prototype it moves only simulated balances. A live product would need platform contracts and a regulatory assessment. |
+| How do you know a credit is the payout? | Only when the payout reference, the account the platform confirmed and the amount all match. Amount alone never counts: a ₹600 loan credit in Bank B or a ₹600 UPI from a friend stays out of the total. "Sent" is shown separately from "Credited". |
+| What if a payout is late? | A passed window prompts a status check with the platform. It doesn't mean the transfer failed, and we don't say it did. |
 | Can JOD file today or promise a refund? | No. JOD prepares a draft and hands the rider to the official portal. Our submission and verification screens are explicitly simulated. The department handles any actual refund. |
 | What if credits and records disagree? | We show the matched ₹1,560 separately from the unresolved ₹2,400 and direct the rider to the deductor. The draft uses matched credits only, after the rider acknowledges it. |
 | Is Raksha a real policy? | No. It's a demo insurer. The prices are hypotheses from published tiers, and in a real product the premium would come out of a refund only once it is paid. |

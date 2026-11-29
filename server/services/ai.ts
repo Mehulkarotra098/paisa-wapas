@@ -5,7 +5,7 @@ import { hasGrant, type Session } from '../infra.js';
 import type { Ctx } from '../context.js';
 import { activeRun } from './demo.js';
 import { openCurrent, openDispute, openOld, suggest, type BakiState } from '../domain/bakipay.js';
-import { summary, type AkState } from '../domain/aajkikamai.js';
+import { displayStatus, summary, type AkState } from '../domain/aajkikamai.js';
 import { reconcile, type JodState } from '../domain/jod.js';
 import { DECISIONS, type Decision, type LineRequest, type LineWriter } from '../adapters/llm.js';
 
@@ -72,24 +72,46 @@ async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decis
   if (!hasGrant(s, runId, 'rider:imran')) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
   if (decision === 'ak-release') {
     const doc = (await readState<AkState>(ctx.db, runId, 'aajkikamai')).doc;
-    const confirmed = Object.values(doc.releases).filter((r) => r.status === 'CONFIRMED');
-    const rel = confirmed.find((r) => r.id === ref) ?? confirmed[confirmed.length - 1];
-    if (!rel) return null;
     const sum = summary(doc);
-    const rev = doc.earnings.find((e) => e.state === 'REVERSED');
-    const disputed = rev ? doc.disputes.some((x) => x.earningId === rev.id) : false;
-    const heldLine = rev ? `One delivery held: Swiggy order ${rev.ref}, ${inr(rev.amountPaise)}, under review.` : '';
+    const rows = doc.payouts.map((p) => ({ name: doc.platforms[p.platform].name, amount: p.expectedPaise, d: displayStatus(doc, p) }));
+    const rel = Object.values(doc.releases).find((r) => r.status === 'CONFIRMED');
+    if (doc.scenario === 'tonight') {
+      if (!rel) return null;
+      const z = doc.payouts.find((p) => p.id === rel.payoutId)!;
+      const name = doc.platforms[z.platform].name;
+      return {
+        decision,
+        canned: `${inr(rel.amountPaise)} abhi mil gaye. Kal ${name} se ${inr(z.expectedPaise)}, kul ${inr(sum.expectedPaise)} aana baaki.`,
+        allowedPaise: [rel.amountPaise, z.expectedPaise, z.originalPaise, sum.expectedPaise, sum.originalExpectedPaise],
+        prompt: [
+          'You explain an optional early release to a delivery rider in Hinglish, one line, max 20 words.',
+          `Released tonight from ${name}: ${inr(rel.amountPaise)}. Due tomorrow from ${name}: ${inr(z.expectedPaise)} (was ${inr(z.originalPaise)}).`,
+          `Total due tomorrow from all platforms: ${inr(sum.expectedPaise)}.`,
+          'Say what landed and what is still due tomorrow. Do not invent amounts. Output only the line.',
+        ].join('\n'),
+      };
+    }
+    const part = (d: string, verb: string) =>
+      rows
+        .filter((r) => r.d === d)
+        .map((r) => `${r.name} ${inr(r.amount)} ${verb}`)
+        .join(', ');
+    const bits = [
+      part('CREDITED', 'aa gaya'),
+      part('SENT', 'bheja gaya, bank confirmation baaki'),
+      part('OVERDUE', 'ka time nikal gaya, status check karein'),
+      part('UNCONFIRMED', 'ka account confirm nahi, app mein payout settings dekhein'),
+      part('EXPECTED', 'abhi aana hai'),
+    ].filter(Boolean);
     return {
       decision,
-      canned: rev
-        ? `${inr(rel.amountPaise)} released. ${inr(rev.amountPaise)} held — Swiggy order ${rev.ref}, under review.${disputed ? ' Dispute filed.' : ''}`
-        : `${inr(rel.amountPaise)} released. ${inr(sum.retainedForSettlementPaise)} held till Tuesday's settlement. 0 fee. 0 loan.`,
-      allowedPaise: [rel.amountPaise, sum.retainedForSettlementPaise, sum.underReviewPaise, 0],
+      canned: `${bits.join('. ')}.`,
+      allowedPaise: [...rows.map((r) => r.amount), sum.expectedPaise, sum.confirmedPaise, sum.outstandingPaise],
       prompt: [
-        'You explain a wage release to a delivery rider in Hinglish, one line, max 20 words.',
-        `Released: ${inr(rel.amountPaise)}. Held till Tuesday: ${inr(sum.retainedForSettlementPaise)}. Fee: ₹0.`,
-        heldLine,
-        'Say what landed, what is held, and why — plainly. Output only the line.',
+        'You explain next-morning payout status to a delivery rider in Hinglish, one line, max 30 words.',
+        ...rows.map((r) => `${r.name}: ${inr(r.amount)}, status ${r.d.toLowerCase()}.`),
+        `Expected ${inr(sum.expectedPaise)}, confirmed received ${inr(sum.confirmedPaise)}, outstanding ${inr(sum.outstandingPaise)}.`,
+        'Sent is not credited. A passed window means check status, not failed. Output only the line.',
       ].join('\n'),
     };
   }

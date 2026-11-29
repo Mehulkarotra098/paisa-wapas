@@ -14,6 +14,7 @@ test.describe('Accessibility and language', () => {
       '/demo',
       `/bakipay/checkout/${ref('ramesh')}`,
       `/bakipay/merchant?run=${run('bakipay')}`,
+      `/aajkikamai?run=${run('ak-normal')}`,
       `/aajkikamai?run=${run('ak-reversed')}`,
       `/jod?run=${run('jod-mismatch')}`,
       '/demo/results',
@@ -56,8 +57,8 @@ test.describe('Accessibility and language', () => {
     await expect(page.getByRole('button', { name: 'Ye galat hai' })).toBeVisible();
     await expect(page.getByText('₹940', { exact: true }).first()).toBeVisible();
     await shot(page, info, 'hinglish-checkout');
-    await page.goto(`/aajkikamai?run=${run('ak-reversed')}`);
-    await expect(page.getByText(/₹45 ki delivery reverse hui hai. Yeh amount review mein hai/)).toBeVisible();
+    await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
+    await expect(page.getByText('Time nikal gaya. Payout status check karein.')).toBeVisible();
     await page.getByRole('button', { name: 'EN' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-IN');
   });
@@ -92,7 +93,7 @@ test.describe('Stage', () => {
     await page.goto('/stage');
     await page.getByRole('button', { name: 'Start the demo' }).click();
     await expect(page.getByRole('navigation', { name: 'Demo scenes' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Imran's demo wallet\s*₹120/);
+    await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Imran · landed in bank\s*₹1,480/);
     await page.getByRole('button', { name: /Start timer/ }).click();
     await expect(page.getByText(/Demo result — timing live · target 0:22/)).toBeVisible();
     const phone = page.frameLocator('iframe[title="Customer\'s phone (demo)"]');
