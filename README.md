@@ -58,7 +58,7 @@ The AI writes words only; code computes every rupee. There are exactly five AI d
 
 ## The stage (projector view)
 
-Open **http://localhost:4173/stage** (`/` redirects there) at 100% zoom and press **Start the demo**. That starts a presenter session and seeds all five scene runs.
+Before the first rehearsal on a machine that ran an earlier build, run `npm run seed:reset` (scene data changed shape today). Then `npm run demo`, open **http://localhost:4173/stage** (`/` redirects there) at 100% zoom and press **Start the demo**. That starts a presenter session and seeds all five scene runs.
 
 - **Theme picker (master §17):** a thin bar above the top bar (also in the /demo console), labelled as a picker for the team and not part of the demo. Only colour tokens change; the choice is stored in the browser (`pw-palette`) and follows into the stage frames without a reload.
   - **A · Paytm True:** navy structure, Paytm sky `#00B9F1` for actions, gold for money, cool off-white `#F4F7FB` page.
