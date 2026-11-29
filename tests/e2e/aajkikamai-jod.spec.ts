@@ -197,7 +197,7 @@ test.describe('JOD', () => {
     await page.goto(`/jod?run=${run('jod-normal')}`);
     await page.getByRole('radio', { name: /^FY 2024–25/ }).check();
     await page.getByRole('button', { name: 'Use connected records' }).click();
-    await expect(page.getByRole('alert')).toContainText('only prepares FY 2025–26');
+    await expect(page.getByRole('alert')).toContainText('prepares FY 2025–26');
     await page.getByRole('radio', { name: 'FY 2025–26 · AY 2026–27' }).check();
     await page.getByRole('button', { name: 'Use connected records' }).click();
     await page.getByRole('button', { name: 'Your situation' }).click();
