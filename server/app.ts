@@ -194,7 +194,6 @@ export function createApp(opts: AppOptions) {
   api.post('/runs/:runId/jod/cases/:caseId/demo-verification', wrap((req) => jod.demoVerification(ctx, req.session, req.params.runId, req.params.caseId, req.body ?? {})));
 
   api.use((_req, _res, next) => next(new AppError('NOT_FOUND', 404, 'Not found.')));
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   api.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
     const appErr =
       err instanceof AppError
