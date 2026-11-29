@@ -8,7 +8,7 @@ Team Akshar · Paytm Build for India AI Hackathon, Mumbai · Track 2 (AI-Powered
 |---|---|
 | **Live app** | **https://paisa-wapas.vercel.app** |
 | **Pitch deck** | https://paisa-wapas.vercel.app/pitchdeck (10 animated slides · arrow keys, F for full screen, N for notes) · [PDF](https://paisa-wapas.vercel.app/paisa-wapas-pitch-deck.pdf) |
-| **Demo video** | *(link to be added)* |
+| **Demo video (6 min)** | [Watch on the site](https://paisa-wapas.vercel.app/paisa-wapas-demo.mp4) · [download from the release](https://github.com/Mehulkarotra098/paisa-wapas/releases/tag/v1.0-submission) |
 | **Source** | https://github.com/Mehulkarotra098/paisa-wapas |
 
 > **Test mode.** Every payment, payout, bank record and tax record here is a test record. No real money moves, nothing is filed with the tax department, and no partner is connected yet.
