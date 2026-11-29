@@ -40,10 +40,23 @@ Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwr
 | `PORT` | `4173` | Server port. |
 | `HOST` | `127.0.0.1` | Bind address. Use `0.0.0.0` to let a phone on the same Wi-Fi open the checkout. |
 | `PW_DB_PATH` | `data/paisa-wapas.demo.db` | SQLite file for the demo. |
+| `DATABASE_URL` | *(unset)* | Only read by the Vercel entry (`server/vercel-entry.ts`): Postgres connection string. Set automatically by the Neon integration. The laptop server ignores it. |
 | `PW_PROVIDER_LATENCY_MS` | `2000` | Fixed delay of the mock UPI / payout rail: the master file's "mocked 2-second success". It is a fixed latency, not tuned to hit any target time. Tests use 0 or 300. |
 | `PW_QUOTE_TTL_MS` | `600000` | Quote and merchant-approval validity (10 minutes). |
 | `PW_AI` | *(unset)* | Set to `live` to let the server ask a model for the AI lines. Unset means canned lines only, with no network call. |
 | `PW_AI_MODEL` | `claude-opus-5-5` | Model for the live AI lines. |
+
+### The public link (Vercel + Neon)
+
+**https://paisa-wapas.vercel.app** — anyone can open it. Same app, same synthetic data and mock rails; nothing real moves.
+
+- **Hosting:** Vercel team `uscale1` (account uscalewithus-9547), project `paisa-wapas`. One Node 22 function in **Singapore (sin1)** serves `/api`; the built UI is static.
+- **Database:** **Neon Postgres** (`paisa-wapas-db`, AWS ap-southeast-1, Singapore), connected through the Vercel Marketplace, which sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`. Every visitor and every server instance shares it, so a scene started on one request is there on the next. Tables are created on first use under a lock; `npm run db:migrate` does the same by hand and prints the tables.
+- **Live updates:** serverless functions cannot hold a stream open, so on the public link the pages poll every 3 seconds instead of using server-sent events.
+- **Deploy:** `node scripts/vercel-output.mjs` (builds the UI and bundles `server/vercel-entry.ts` into `.vercel/output`), then `vercel deploy --prebuilt --prod --scope uscale1`. Smoke test: `bash artifacts/tmp/hosted-smoke.sh https://paisa-wapas.vercel.app direct` (presenter → stage → Ramesh ₹1,240 → receipt `DEMO-BK-001` → same key replays → merchant sees one receipt).
+- **Tests on Postgres:** `PW_TEST_DATABASE_URL=<a test database, never the live one> npm run test:pg` runs the whole API suite against Postgres (a separate `pw_test` database exists on the Neon project for this).
+- **Live AI on the public link:** add `ANTHROPIC_API_KEY` and `PW_AI=live` to the Vercel project's environment variables and redeploy. Without them it shows the canned lines (that is what runs now).
+- **Stage laptop:** keep using `npm run demo`. It stays on local SQLite with no network, which is what the network-off rehearsal needs.
 
 ### AI lines (master §10)
 
@@ -168,7 +181,7 @@ The fifth customer **Amit** (₹2,100, *Stop credit*) exists for the merchant's 
 ## How it is built
 
 - **Web:** React 18 + TypeScript + Vite + React Router (`web/src`). Inter is bundled locally. The stage is `web/src/features/demo/Stage.tsx`; pages shown inside its frames switch to a compact in-app bar and follow the stage's language switch. Native `<dialog>` sheets give focus trapping, Escape and focus return. EN / Hinglish strings live in `web/src/locales`; the Hinglish table is type-checked against English so no key is missing. **A native speaker should still review the Hinglish before stage use.**
-- **Server:** Express on Node 22 (`server/`), one process serving the API and the built UI. SQLite (`node:sqlite`) in WAL mode.
+- **Server:** Express on Node 22 (`server/`), one process serving the API and the built UI. Storage sits behind one async interface (`server/db.ts`): **SQLite** (`node:sqlite`, WAL) on a laptop and in tests, **Neon Postgres** for the public link. Calls made inside a transaction run on that transaction automatically (AsyncLocalStorage), and transactions are serialized (SQLite's single writer; one Postgres advisory lock per transaction), so idempotency checks and balance updates behave the same on both.
 - **Money rules** (`server/domain`): integer paise only; whole-rupee 90% floor via BigInt; allocation today-first then oldest dues; payer types and suggestion rules; versioned quotes; the merchant threshold; reversals; the demo-wallet payment (mechanic); JOD reconciliation, live preview and draft rules (`JOD-FIXTURE-RULES FY2025-26 r1`).
 - **Safety rails:** an idempotency key on every money command, unique within its run (same key + different payload → 409); provider events applied exactly once (unique table); unique receipts per run; reservations count against the AajKiKamai cap; the demo wallet never goes below zero; a cookie session with per-run persona grants; a custom-header + Origin check on writes; presenter-only, owner-only reset; audit events for every state change.
 - **Mock integrations** (`server/adapters`): `MockRail` stands in for UPI collect and payouts (success, pending, decline, timeout-then-success, all keyed by our own reference so status is safe to re-query; 2-second fixed latency by default). `llm.ts` is the AI-line adapter (live model optional, canned fallback, amount checks).
