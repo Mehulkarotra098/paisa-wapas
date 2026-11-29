@@ -1877,19 +1877,6 @@ s.money {
   color: var(--navy);
 }
 
-/* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
-   content instead of docking, so it never covers the key amount */
-@media (max-height: 520px) {
-  .action-bar.sticky-mobile {
-    position: static;
-    margin: 0;
-    padding: 0;
-    border-top: 0;
-    box-shadow: none;
-    background: transparent;
-  }
-}
-
 /* ---------- Raksha ---------- */
 .raksha-card {
   border-color: var(--gold);
