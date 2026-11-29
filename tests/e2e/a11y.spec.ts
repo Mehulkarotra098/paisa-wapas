@@ -19,6 +19,8 @@ test.describe('Accessibility and language', () => {
       `/jod?run=${run('jod-mismatch')}`,
       '/demo/results',
       '/demo/roadmap',
+      '/',
+      '/stage',
     ];
     const problems: string[] = [];
     for (const p of pages) {
@@ -28,7 +30,7 @@ test.describe('Accessibility and language', () => {
       problems.push(...(await axe(page)).map((x) => `${p} → ${x}`));
     }
     await page.goto(`/jod?run=${run('jod-mismatch')}`);
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     await page.getByRole('heading', { name: 'Review your records' }).waitFor();
     problems.push(...(await axe(page)).map((x) => `jod review → ${x}`));
     expect(problems).toEqual([]);
@@ -77,7 +79,7 @@ test.describe('Accessibility and language', () => {
   test('QA-03 direct links and reload keep the persisted state', async ({ page, context }) => {
     const { run } = await freshStage(context);
     await page.goto(`/jod?run=${run('jod-normal')}`);
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     await page.getByRole('button', { name: 'Separate income' }).click();
     await expect(page.locator('.refund-hero')).toContainText('₹7,32,000');
     await page.reload();
@@ -90,24 +92,21 @@ test.describe('Accessibility and language', () => {
 test.describe('Stage', () => {
   test('STAGE the projector shell runs BakiPay in its frames, updates the wallet bar live, and labels targets honestly', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'the stage is the projector view');
-    await page.goto('/stage');
-    await page.getByRole('button', { name: 'Start the demo' }).click();
-    await expect(page.getByRole('navigation', { name: 'Demo scenes' })).toBeVisible();
+    // presenter controls (timer, live balances, result) appear only with ?presenter=1
+    await page.goto('/stage?presenter=1');
+    await page.getByRole('button', { name: 'Try all three' }).first().click();
+    await expect(page.getByRole('navigation', { name: 'Products' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Imran · landed in bank\s*₹1,480/);
     await page.getByRole('button', { name: /Start timer/ }).click();
     await expect(page.getByText(/Demo result — timing live · target 0:22/)).toBeVisible();
-    const phone = page.frameLocator('iframe[title="Customer\'s phone (demo)"]');
+    const phone = page.frameLocator('iframe[title="Customer\'s phone"]');
     await phone.getByRole('button', { name: 'Simulate scan' }).click();
     await phone.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(phone.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Collected today\s*₹1,240/);
     await expect(page.getByText(/Demo result — timed live · target 0:22/)).toBeVisible();
-    // theme picker: all three palettes re-theme the stage and its frames without a reload
-    for (const v of ['A · Paytm True', 'B · Navy + Gold', 'C · Orange Fixed']) {
-      await page.getByRole('button', { name: v }).click();
-      await expect(page.locator('html')).toHaveAttribute('data-palette', v[0].toLowerCase());
-      await expect(phone.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
-    }
+    // one locked Navy + Gold theme: no switcher anywhere
+    await expect(page.locator('.palette-bar')).toHaveCount(0);
     await shot(page, info, 'stage-bakipay');
     expect(await axe(page)).toEqual([]);
     await page.getByRole('button', { name: 'Result' }).click();

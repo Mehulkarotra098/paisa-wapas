@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, get, post } from '../../lib/api';
 import { safeStorage, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { Badge, BrandMark, Icon, InlineError, LangSwitch, Loading, Money, fmtDuration, inr } from '../../components/ui';
+import { Badge, BrandMark, Icon, InlineError, LangSwitch, Loading, Money, TestModeBadge, fmtDuration, inr } from '../../components/ui';
 import type { Key } from '../../locales/en';
-import { PalettePicker } from '../../lib/theme';
+import { ProductCards, useTryIt } from './Landing';
+import { ScanToPayCard } from '../../components/LiveQr';
+import { Soundbox } from '../../components/Soundbox';
 
 type Tab = 'bakipay' | 'aajkikamai' | 'jod' | 'result';
 type SceneKey = 'bakipay' | 'ak-normal' | 'ak-reversed' | 'jod-normal' | 'jod-mismatch';
@@ -38,10 +40,17 @@ export function StagePage() {
   const { t } = useI18n();
   const store = safeStorage();
   const [sp, setSp] = useSearchParams();
-  const tab = (TABS.includes(sp.get('tab') as Tab) ? sp.get('tab') : 'bakipay') as Tab;
+  // presenter controls (timer, live balances, result, console link) only for the team: ?presenter=1 turns them on for this browser
+  const pq = sp.get('presenter');
+  if (pq === '1') store.set('pw-presenter', '1');
+  if (pq === '0') store.set('pw-presenter', '0');
+  const presenter = pq === '1' || (pq !== '0' && store.get('pw-presenter') === '1');
+  const rawTab = (TABS.includes(sp.get('tab') as Tab) ? sp.get('tab') : 'bakipay') as Tab;
+  const tab: Tab = rawTab === 'result' && !presenter ? 'bakipay' : rawTab;
   const variant = sp.get('case') === 'exception' ? 1 : 0;
   const stage = useResource(() => get<Stage>('/demo/stage'), []);
-  const results = useResource(() => get<Results>('/demo/results'), []);
+  const isPresenterSession = stage.data?.role === 'presenter';
+  const results = useResource(isPresenterSession ? () => get<Results>('/demo/results') : null, [isPresenterSession]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const [timer, setTimer] = useState<{ id: string; beat: string; startedAt: string } | null>(null);
@@ -57,8 +66,12 @@ export function StagePage() {
   const bakiRun = run('bakipay');
 
   // live wallet bar
-  const wallet = useResource(akRun ? () => get<{ rider: { balancePaise: number } }>(`/runs/${akRun}/aajkikamai`) : null, [akRun]);
-  const shop = useResource(bakiRun ? () => get<{ summary: { collectedTodayPaise: number } }>(`/runs/${bakiRun}/bakipay/merchant`) : null, [bakiRun]);
+  const wallet = useResource(akRun ? () => get<{ rider?: { balancePaise?: number } }>(`/runs/${akRun}/aajkikamai`) : null, [akRun]);
+  const shop = useResource(
+    bakiRun ? () => get<{ summary: { collectedTodayPaise: number }; receipts?: { receiptId: string | null; amountPaise: number }[] }>(`/runs/${bakiRun}/bakipay/merchant`) : null,
+    [bakiRun],
+  );
+  const lastReceipt = shop.data?.receipts?.[0];
   const reloadAll = useCallback(() => {
     void wallet.reload();
     void shop.reload();
@@ -69,6 +82,8 @@ export function StagePage() {
   useRunStream(run(variant ? 'jod-mismatch' : 'jod-normal'), () => void results.reload());
 
   const setTab = (next: Tab, nextVariant = variant) => setSp({ tab: next, ...(nextVariant ? { case: 'exception' } : {}) });
+  const tryIt = useTryIt();
+  const tabs = TABS.filter((x) => x !== 'result' || presenter);
 
   // real-time timer: starts on Start, stops when the server stamps the scene endpoint
   const beat = tab === 'result' ? null : BEAT[tab][variant];
@@ -132,24 +147,39 @@ export function StagePage() {
   const clock = `${Math.floor(elapsed / 60000)}:${String(Math.floor((elapsed % 60000) / 1000)).padStart(2, '0')}`;
   const target = beatInfo?.targetSeconds;
 
+  const riderBalance = wallet.data?.rider?.balancePaise;
   return (
-    <div className="stage-root">
+    <div className="stage-root" data-presenter={presenter ? 'true' : 'false'}>
       <a href="#stage-main" className="skip-link">
         {t('common.skip')}
       </a>
-      <PalettePicker />
-      <header className="topbar">
+      <header className="topbar stage-top">
         <div className="topbar-inner">
-          <Link to="/demo" className="brand">
+          <Link to="/" className="brand">
             <BrandMark />
-            <span style={{ minWidth: 0 }}>
-              <span className="brand-name">Paisa Wapas</span>
-              <span className="brand-sub">{t('stage.team')}</span>
-              <span className="sr-only"> · {t('stage.consoleAria')}</span>
-            </span>
+            <span className="brand-name">Paisa Wapas</span>
           </Link>
+          <TestModeBadge />
+          {hasStage && s?.role === 'presenter' && (
+            <nav className="product-tabs" aria-label={t('stage.tabsAria')}>
+              <ul role="list">
+                {tabs.map((x) => (
+                  <li key={x}>
+                    <button type="button" className="stage-tab" aria-current={tab === x ? 'page' : undefined} onClick={() => setTab(x, 0)}>
+                      {x !== 'result' && done(x) && (
+                        <span className="tab-tick" aria-label={t('stage.completed')}>
+                          <Icon name="check" size={12} />
+                        </span>
+                      )}
+                      {t(`stage.tab.${x}` as Key)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
           <span className="topbar-spacer" />
-          {hasStage && tab !== 'result' && (
+          {presenter && hasStage && tab !== 'result' && (
             <div className="stage-timer" aria-live="off">
               {timer && timer.beat === beat ? (
                 <>
@@ -174,25 +204,32 @@ export function StagePage() {
               )}
             </div>
           )}
+          {presenter && (
+            <Link to="/demo" className="topbar-link">
+              {t('stage.console')}
+            </Link>
+          )}
           <LangSwitch />
         </div>
       </header>
 
-      {hasStage && (
+      {presenter && hasStage && (
         <div className="walletbar" role="region" aria-label={t('stage.walletAria')}>
           <div className="walletbar-inner">
-            <span className="wallet-item">
-              <span className="wallet-label">{t('stage.imranWallet')}</span>
-              {wallet.data ? <Money paise={wallet.data.rider.balancePaise} strong /> : '—'}
-            </span>
+            {riderBalance !== undefined && (
+              <span className="wallet-item">
+                <span className="wallet-label">{t('stage.imranWallet')}</span>
+                <Money paise={riderBalance} strong />
+              </span>
+            )}
             <span className="wallet-item">
               <span className="wallet-label">{t('stage.sharmaShop')}</span>
               {shop.data ? <Money paise={shop.data.summary.collectedTodayPaise} strong /> : '—'}
             </span>
             <span className="topbar-spacer" />
-            <span className="demo-chip">
-              <Icon name="info" size={14} />
-              {t('shell.liveDemo')} · {label === 'Live' ? t('console.labelLive') : t('console.labelRehearsal')}
+            <span className="presenter-chip">
+              <Icon name="sliders" size={14} />
+              {t('stage.presenterMode')} · {label === 'Live' ? t('console.labelLive') : t('console.labelRehearsal')}
             </span>
           </div>
         </div>
@@ -204,71 +241,66 @@ export function StagePage() {
             <Loading />
           </div>
         ) : !hasStage || s.role !== 'presenter' ? (
-          <div className="page page-narrow stack">
-            <h1 ref={headRef} tabIndex={-1}>
-              {t('console.title')}
-            </h1>
-            <p className="muted">{t('console.sub')}</p>
-            <button type="button" className="btn btn-primary" onClick={start} disabled={busy}>
-              {busy && <span className="spinner" aria-hidden="true" />}
-              {t('stage.startDemo')}
-            </button>
-            <InlineError error={err} />
+          <div className="stage-start">
+            <div className="stage-start-head">
+              <p className="eyebrow">{t('landing.eyebrow')}</p>
+              <h1 ref={headRef} tabIndex={-1}>
+                {t('stage.startTitle')}
+              </h1>
+              <p className="muted">{t('stage.startSub')}</p>
+              <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={busy}>
+                {busy && <span className="spinner" aria-hidden="true" />}
+                {t('stage.startDemo')}
+                <Icon name="arrowRight" size={20} />
+              </button>
+              <InlineError error={err ?? tryIt.err} />
+            </div>
+            <ProductCards go={tryIt.go} busy={tryIt.busy} headingLevel={2} />
           </div>
         ) : (
           <>
-            <nav className="stage-tabs" aria-label={t('stage.tabsAria')}>
-              <ul role="list">
-                {TABS.map((x) => (
-                  <li key={x}>
-                    <button type="button" className="stage-tab" aria-current={tab === x ? 'page' : undefined} onClick={() => setTab(x, 0)}>
-                      {x !== 'result' && done(x) && (
-                        <span className="tab-tick" aria-label={t('stage.completed')}>
-                          <Icon name="check" size={14} />
-                        </span>
-                      )}
-                      {t(`stage.tab.${x}` as Key)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {tab !== 'result' && (
-                <div className="stage-case" role="group" aria-label={t('stage.caseAria')}>
+            <h1 ref={headRef} tabIndex={-1} className="sr-only">
+              {tab === 'result' ? t('stage.result.title') : `${t(`stage.tab.${tab}` as Key)} · ${storyLabel(t, tab, variant)}`}
+            </h1>
+            {tab !== 'result' && (
+              <div className="stage-sub">
+                <div className="story-switch" role="group" aria-label={t('stage.caseAria')}>
                   {[0, 1].map((v) => (
                     <button key={v} type="button" aria-pressed={variant === v} onClick={() => setTab(tab, v)}>
-                      {t(`stage.case.${tab}.${v}` as Key)}
+                      {storyLabel(t, tab, v)}
                     </button>
                   ))}
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={resetScene}>
-                    {t('console.resetScene')}
-                  </button>
                 </div>
-              )}
-            </nav>
-            <h1 ref={headRef} tabIndex={-1} className="sr-only">
-              {tab === 'result' ? t('stage.result.title') : `${t(`stage.tab.${tab}` as Key)} · ${t(`stage.case.${tab}.${variant}` as Key)}`}
-            </h1>
+                <button type="button" className="btn btn-quiet btn-sm start-over" onClick={resetScene}>
+                  <Icon name="refresh" size={16} />
+                  {t('stage.startOver')}
+                </button>
+              </div>
+            )}
             <InlineError error={err} />
 
             {tab === 'bakipay' && (
               <div className="stage-row">
-                <PhoneFrame title={t('split.customer')} src={`/bakipay/checkout/${ref(variant ? 'sunita' : 'ramesh')}`} k={`${bakiRun}-${variant}`} />
-                <div className="merchant-frame">
+                <PhoneFrame label={t('stage.label.customer')} title={t('split.customer')} src={`/bakipay/checkout/${ref(variant ? 'sunita' : 'ramesh')}`} k={`${bakiRun}-${variant}`} />
+                <ScanToPayCard checkoutRef={ref(variant ? 'sunita' : 'ramesh')} name={variant ? 'Sunita' : 'Ramesh'}>
+                  <Soundbox compact ready={!!shop.data} amountPaise={lastReceipt?.amountPaise ?? null} eventId={lastReceipt?.receiptId ?? null} />
+                </ScanToPayCard>
+                <PanelFrame label={t('stage.label.merchant')} icon="store">
                   <iframe title={t('split.merchant')} src={`/bakipay/merchant?run=${bakiRun}`} key={bakiRun} />
-                </div>
+                </PanelFrame>
               </div>
             )}
             {tab === 'aajkikamai' && (
               <div className="stage-row">
-                <PhoneFrame title={t('stage.riderPhone')} src={`/aajkikamai?run=${akRun}`} k={akRun} />
+                <PhoneFrame label={t('stage.label.rider')} title={t('stage.riderPhone')} src={`/aajkikamai?run=${akRun}`} k={akRun} />
                 <SceneCard tab="aajkikamai" variant={variant} />
               </div>
             )}
             {tab === 'jod' && (
               <div className="stage-row">
-                <div className="wide-frame">
+                <PanelFrame label={t('stage.label.jod')} icon="doc" wide>
                   <iframe title={t('stage.jodFrame')} src={`/jod?run=${run(variant ? 'jod-mismatch' : 'jod-normal')}`} key={run(variant ? 'jod-mismatch' : 'jod-normal')} />
-                </div>
+                </PanelFrame>
                 <SceneCard tab="jod" variant={variant} />
               </div>
             )}
@@ -280,12 +312,32 @@ export function StagePage() {
   );
 }
 
-function PhoneFrame({ title, src, k }: { title: string; src: string; k: string }) {
+/** Public story names for BakiPay and JOD; AajKiKamai keeps its own scene labels. */
+function storyLabel(t: (k: Key, p?: Record<string, unknown>) => string, tab: Exclude<Tab, 'result'>, v: number) {
+  return tab === 'aajkikamai' ? t(`stage.case.aajkikamai.${v}` as Key) : t(`stage.story.${tab}.${v}` as Key);
+}
+
+function PhoneFrame({ title, src, k, label }: { title: string; src: string; k: string; label: string }) {
   return (
-    <div className="phone-shell">
-      <div className="phone-notch" aria-hidden="true" />
-      <iframe title={title} src={src} key={k} />
-    </div>
+    <figure className="device device-phone">
+      <figcaption className="device-label">{label}</figcaption>
+      <div className="phone-shell">
+        <div className="phone-notch" aria-hidden="true" />
+        <iframe title={title} src={src} key={k} />
+      </div>
+    </figure>
+  );
+}
+
+function PanelFrame({ label, icon, children, wide = false }: { label: string; icon: 'store' | 'doc'; children: ReactNode; wide?: boolean }) {
+  return (
+    <figure className={`device device-panel ${wide ? 'device-wide' : ''}`}>
+      <figcaption className="device-label">
+        <Icon name={icon} size={14} />
+        {label}
+      </figcaption>
+      <div className="panel-shell">{children}</div>
+    </figure>
   );
 }
 
@@ -293,7 +345,7 @@ function SceneCard({ tab, variant }: { tab: 'aajkikamai' | 'jod'; variant: numbe
   const { t } = useI18n();
   const base = `stage.card.${tab}.${variant}`;
   return (
-    <aside className="panel scene-side stack-sm" aria-label={t('stage.cardAria')}>
+    <aside className="scene-side stack-sm" aria-label={t('stage.cardAria')}>
       <span className="eyebrow">{t(`${base}.when` as Key)}</span>
       <h2>{t(`${base}.title` as Key)}</h2>
       <dl className="scene-dl">

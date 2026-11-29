@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import QRCode from 'qrcode';
 import { ApiError, get, post } from '../../lib/api';
 import { safeStorage, useFocusHeading, useResource } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Notice, PageHeading, fmtDuration } from '../../components/ui';
 import type { Key } from '../../locales/en';
-import { PalettePicker } from '../../lib/theme';
+import { LiveQr } from '../../components/LiveQr';
 
 /** AajKiKamai presenter events (synthetic platform/bank records); each has a fixed id, so a repeat is a duplicate. */
 const AK_EVENTS = ['cg-credit-confirmed', 'cg-bank-record', 'loan-credit-bank-b', 'xyz-dest-missing', 'xyz-bank-change-pending', 'xyz-registered-bank-c', 'xyz-dest-confirmed', 'xyz-sent'] as const;
@@ -76,7 +75,6 @@ export function ConsolePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [qr, setQr] = useState<string>('');
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
@@ -93,12 +91,6 @@ export function ConsolePage() {
   const hasStage = !!s?.scenes.some((x) => x.run);
   const L = s ? sceneLinks(s) : null;
 
-  useEffect(() => {
-    if (!L?.rameshRef) return;
-    QRCode.toString(L.rameshRef, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#002E6E', light: '#ffffff' } })
-      .then(setQr)
-      .catch(() => setQr(''));
-  }, [L?.rameshRef]);
 
   // keyboard shortcuts 1–6 for scenes (presenter console only)
   useEffect(() => {
@@ -297,7 +289,9 @@ export function ConsolePage() {
                   <span>{t('console.presentMode')}</span>
                 </label>
               </div>
-              <PalettePicker />
+              <Link to="/stage?presenter=1" className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start' }}>
+                <Icon name="sliders" size={16} /> {t('console.openStage')}
+              </Link>
               <div aria-live="polite">{msg && <Notice tone="ok" title={msg} />}</div>
               <InlineError error={err} />
             </section>
@@ -317,7 +311,7 @@ export function ConsolePage() {
                     </div>
                     <p className="small muted">{t('console.bkNormalLine')}</p>
                     <div className="qr-box">
-                      {qr ? <div className="qr" role="img" aria-label={t('console.qrAria')} dangerouslySetInnerHTML={{ __html: qr }} /> : null}
+                      <LiveQr checkoutRef={L.rameshRef} />
                       <div className="stack-sm">
                         <Link className="btn btn-primary btn-sm" to={L.ramesh}>
                           <Icon name="qr" size={16} /> {t('console.simulateScan')}

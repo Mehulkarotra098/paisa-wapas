@@ -32,29 +32,45 @@ export function Receipt({
   headingRef?: React.Ref<HTMLHeadingElement>;
 }) {
   const { t } = useI18n();
+  const initials = to
+    .replace(/\(.*?\)/g, '')
+    .split(/[\s·]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? '')
+    .join('');
   return (
     <section className="receipt fade-in" aria-labelledby={`r-${receiptId}`}>
       <div className="receipt-head">
-        <Icon name="checkCircle" size={36} />
-        <div>
-          <h2 id={`r-${receiptId}`} ref={headingRef} tabIndex={-1}>
-            {title}
-          </h2>
-          <p className="small">
-            {t('receipt.status')}: <strong>{t('receipt.confirmed')}</strong> · {t('common.simulatedShort')}
-          </p>
-        </div>
+        <span className="receipt-check" aria-hidden="true">
+          <span className="receipt-burst" />
+          <Icon name="check" size={30} />
+        </span>
+        <h2 id={`r-${receiptId}`} ref={headingRef} tabIndex={-1}>
+          {title}
+        </h2>
+        <p className="small">
+          {t('receipt.status')}: <strong>{t('receipt.confirmed')}</strong>
+        </p>
       </div>
       <div className="receipt-body">
-        <div className="spread">
+        <div className="receipt-amount">
           <span className="muted">{t('receipt.amount')}</span>
           <Money paise={heroPaise ?? amountPaise} className="hero-amount" strong />
         </div>
+        <div className="payee">
+          <span className="payee-avatar" aria-hidden="true">
+            {initials || <Icon name="store" size={18} />}
+          </span>
+          <span className="payee-text">
+            <span className="payee-label">{t('receipt.to')}</span>
+            <span className="payee-name">{to}</span>
+          </span>
+        </div>
+        <div className="tear" aria-hidden="true" />
         <dl className="kv">
           <dt>{t('receipt.id')}</dt>
           <dd className="receipt-id">{receiptId}</dd>
-          <dt>{t('receipt.to')}</dt>
-          <dd>{to}</dd>
           {from && (
             <>
               <dt>{t('receipt.from')}</dt>
@@ -70,9 +86,7 @@ export function Receipt({
         </dl>
         {lines.length > 0 && (
           <div>
-            <h3 className="small muted" style={{ marginBottom: 6 }}>
-              {t('receipt.allocation')}
-            </h3>
+            <h3 className="receipt-sub">{t('receipt.allocation')}</h3>
             <dl className="kv">
               {lines.map((l, i) => (
                 <Line key={i} {...l} />
@@ -81,6 +95,7 @@ export function Receipt({
           </div>
         )}
         {after}
+        <p className="receipt-print">{t('receipt.testPrint')}</p>
       </div>
     </section>
   );

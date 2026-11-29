@@ -110,7 +110,7 @@ export async function createCase(ctx: Ctx, s: Session, runId: string, body: { fy
 
 export async function importSamples(ctx: Ctx, s: Session, runId: string, caseId: string, body: { sampleSet?: unknown }) {
   const sampleSet = body.sampleSet === 'missing-26as' ? 'missing-26as' : body.sampleSet === 'complete' ? 'complete' : null;
-  if (!sampleSet) throw new AppError('UNSUPPORTED_INPUT', 422, 'Only the connected records can be read here.');
+  if (!sampleSet) throw new AppError('UNSUPPORTED_INPUT', 422, 'JOD reads connected records only; file upload is not available yet.');
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
     if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a practice submission.');
@@ -226,7 +226,7 @@ export async function demoSubmission(ctx: Ctx, s: Session, runId: string, caseId
     requireApproved(doc, c);
     if (body.draftVersion !== c.draft!.version) throw new AppError('DRAFT_STALE', 409, 'Approve the current draft first.', true);
     c.submission = {
-      ack: `DEMO-ACK-${String(randomInt(100000, 999999))}`,
+      ack: `PRACTICE-ACK-${String(randomInt(100000, 999999))}`,
       at: nowIso(),
       draftVersion: c.draft!.version,
       demoCode: String(randomInt(100000, 999999)),
@@ -241,7 +241,7 @@ export async function demoVerification(ctx: Ctx, s: Session, runId: string, case
     if (!c.submission) throw new AppError('SUBMISSION_REQUIRED', 409, 'Record the practice submission first.');
     if (c.verification) return;
     if (typeof body.demoCode !== 'string' || body.demoCode !== c.submission.demoCode) {
-      throw new AppError('DEMO_CODE_MISMATCH', 422, 'That code does not match. Use the code shown on this screen.');
+      throw new AppError('DEMO_CODE_MISMATCH', 422, 'That practice code does not match. Use the code shown on this screen.');
     }
     c.verification = { at: nowIso() };
     await logEvent(ctx.db, runId, RIDER, 'DEMO_E_VERIFICATION_RECORDED', { ack: c.submission.ack });
@@ -254,7 +254,7 @@ export async function confirmRaksha(ctx: Ctx, s: Session, runId: string, caseId:
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
     if (c.raksha) return; // already covered
-    if (!c.verification) throw new AppError('VERIFICATION_REQUIRED', 409, 'Finish the practice e-verification first.');
+    if (!c.verification) throw new AppError('VERIFICATION_REQUIRED', 409, 'Finish the practice e-verify first.');
     const offer = rakshaOffer(c);
     if (!offer) throw new AppError('RAKSHA_NOT_ELIGIBLE', 422, 'The estimated refund is too small for a cover.');
     c.raksha = { ...offer, at: nowIso() };
