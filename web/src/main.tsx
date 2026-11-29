@@ -9,6 +9,7 @@ import { MerchantPage } from './features/bakipay/Merchant';
 import { RiderPage } from './features/aajkikamai/Rider';
 import { JodDraftPage, JodReviewPage, JodStartPage } from './features/jod/Jod';
 import { ConsolePage } from './features/demo/Console';
+import { StagePage } from './features/demo/Stage';
 import { ReceiptPage, ResultsPage, RoadmapPage, SplitPage } from './features/demo/Pages';
 import { AppShell, PageHeading } from './components/ui';
 import { Link } from 'react-router-dom';
@@ -29,7 +30,9 @@ function TitleSync() {
               ? 'Demo results'
               : p.startsWith('/demo/roadmap')
                 ? 'Roadmap'
-                : 'Demo console';
+                : p.startsWith('/stage')
+                  ? 'Stage'
+                  : 'Demo console';
     document.title = `${name} · Paisa Wapas`;
   }, [loc.pathname]);
   return null;
@@ -55,7 +58,8 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <TitleSync />
         <Routes>
-          <Route path="/" element={<Navigate to="/demo" replace />} />
+          <Route path="/" element={<Navigate to="/stage" replace />} />
+          <Route path="/stage" element={<StagePage />} />
           <Route path="/demo" element={<ConsolePage />} />
           <Route path="/demo/results" element={<ResultsPage />} />
           <Route path="/demo/roadmap" element={<RoadmapPage />} />

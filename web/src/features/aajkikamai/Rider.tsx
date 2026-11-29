@@ -309,7 +309,7 @@ export function RiderPage() {
             </section>
 
             {rev && (
-              <section className="panel stack-sm" aria-labelledby="hold-h" style={{ borderColor: '#f0d8a8', background: 'var(--warn-bg)' }}>
+              <section className="panel stack-sm" aria-labelledby="hold-h" style={{ borderColor: 'var(--warn-line)', background: 'var(--warn-bg)' }}>
                 <div className="spread">
                   <h2 id="hold-h" style={{ color: 'var(--warn-fg)' }}>
                     {t('ak.holdTitle', { amount: inr(rev.amountPaise) })}

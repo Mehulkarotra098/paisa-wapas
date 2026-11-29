@@ -108,10 +108,10 @@ export function Icon({ name, label, size = 20 }: { name: IconName; label?: strin
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect width="40" height="40" rx="11" fill="#07563E" />
-      <path d="M13 12.5h14M13 17.5h14M17.5 12.5c4.8 0 7 2.1 7 5s-2.2 5-7 5h-3l8.5 7" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M31.5 26.5a12 12 0 0 1-4 4.6" fill="none" stroke="#9fd8bd" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M26 33l1.6-2.1-2.5-.7" fill="none" stroke="#9fd8bd" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="40" height="40" rx="11" fill="#F97316" />
+      <path d="M13 12.5h14M13 17.5h14M17.5 12.5c4.8 0 7 2.1 7 5s-2.2 5-7 5h-3l8.5 7" fill="none" stroke="#002E6E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M31.5 26.5a12 12 0 0 1-4 4.6" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M26 33l1.6-2.1-2.5-.7" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -294,8 +294,36 @@ export function LangSwitch() {
   );
 }
 
+/** True when this page is shown inside a stage frame (phone frame or merchant panel). */
+export const isEmbedded = (() => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+})();
+
 export function AppShell({ module, persona, children, stage = false, right }: { module?: string; persona?: string; children: ReactNode; stage?: boolean; right?: ReactNode }) {
   const { t } = useI18n();
+  if (isEmbedded) {
+    // compact in-app bar: the stage around it already shows the brand, language switch and demo label
+    return (
+      <>
+        <header className="appbar">
+          <BrandMark size={28} />
+          <span style={{ minWidth: 0 }}>
+            <span className="appbar-title">{module ?? 'Paisa Wapas'}</span>
+            <span className="appbar-sub">{persona ?? t('shell.team')}</span>
+          </span>
+          <span className="topbar-spacer" />
+          <span className="demo-chip">{t('shell.demoShort')}</span>
+        </header>
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
+      </>
+    );
+  }
   return (
     <>
       <a href="#main" className="skip-link">

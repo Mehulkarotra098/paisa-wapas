@@ -439,7 +439,7 @@ export function JodReviewPage() {
             </section>
 
             {rapido && (
-              <section className="panel stack" aria-labelledby="inc-h" style={{ borderColor: c.incentiveChoice && c.incentiveChoice !== 'UNSURE' ? 'var(--divider)' : '#f0d8a8' }}>
+              <section className="panel stack" aria-labelledby="inc-h" style={{ borderColor: c.incentiveChoice && c.incentiveChoice !== 'UNSURE' ? 'var(--divider)' : 'var(--warn-line)' }}>
                 <div className="panel-title">
                   <h2 id="inc-h">{t('jod.incTitle', { amount: inr(R.incentiveCandidatePaise) })}</h2>
                   {c.incentiveChoice && c.incentiveChoice !== 'UNSURE' ? <Badge tone="ok">{t('jod.confirmedByYou')}</Badge> : <Badge tone="warn">{t('explain.awaiting')}</Badge>}
@@ -464,7 +464,7 @@ export function JodReviewPage() {
             )}
 
             {unmatched.length > 0 && (
-              <section className="panel stack" aria-labelledby="um-h" style={{ borderColor: c.ackUnmatched ? 'var(--divider)' : '#f0d8a8' }}>
+              <section className="panel stack" aria-labelledby="um-h" style={{ borderColor: c.ackUnmatched ? 'var(--divider)' : 'var(--warn-line)' }}>
                 <div className="panel-title">
                   <h2 id="um-h">{t('jod.unmatchedTitle')}</h2>
                   {c.ackUnmatched ? <Badge tone="ok">{t('jod.acknowledged')}</Badge> : <Badge tone="warn">{t('explain.awaiting')}</Badge>}

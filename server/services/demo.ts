@@ -4,7 +4,7 @@ import { opaqueId, saveSession, type Grant, type Persona, type Session } from '.
 import { BEATS, BEAT_KEYS, SCENES, SCENE_KEYS, type BeatKey, type Ctx, type SceneKey } from '../context.js';
 import { CUSTOMER_IDS, seedBakiPay, type CustomerId } from '../domain/bakipay.js';
 import { seedAk } from '../domain/aajkikamai.js';
-import { seedJod } from '../domain/jod.js';
+import { seedJod, type JodState } from '../domain/jod.js';
 import { PLANNED_OUTCOMES, type PlannedOutcome } from '../adapters/provider.js';
 
 export interface RunRow {
@@ -279,7 +279,26 @@ export function results(ctx: Ctx, s: Session) {
       createdAt: string;
     }[]).map((r) => ({ scene, runId, ...r }));
   });
-  return { beats, outcomes, scenes: SCENES };
+  // review-ready JOD drafts count as outcomes too (no money moves: an estimate only)
+  const drafts = (['jod-normal', 'jod-mismatch'] as const).flatMap((scene) => {
+    const runId = s.stage[scene];
+    if (!runId) return [];
+    const row = ctx.db.prepare("SELECT doc FROM state WHERE run_id = ? AND module = 'jod'").get(runId) as { doc: string } | undefined;
+    const c = row ? (JSON.parse(row.doc) as JodState).taxCase : undefined;
+    if (!c?.draft) return [];
+    return [
+      {
+        scene,
+        runId,
+        id: `JOD draft v${c.draft.version}`,
+        module: 'jod',
+        amountPaise: c.draft.estimatedRefundPaise,
+        createdAt: c.draft.createdAt,
+        estimate: true,
+      },
+    ];
+  });
+  return { beats, outcomes: [...outcomes, ...drafts], scenes: SCENES };
 }
 
 export function auditTrail(ctx: Ctx, s: Session, runId: string) {

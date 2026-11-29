@@ -20,6 +20,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale === 'en' ? 'en-IN' : 'hi-Latn';
   }, [locale]);
+  // keep stage frames (same-origin iframes) and other tabs on the same language
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'pw-locale') setLocaleState(e.newValue === 'hi' ? 'hi' : 'en');
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
   const setLocale = useCallback(
     (l: Locale) => {
       setLocaleState(l);
