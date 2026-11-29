@@ -1,0 +1,165 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import { AppError } from './errors.js';
+import { nowIso, type Db } from './db.js';
+
+/* ---------------- ids ---------------- */
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export function opaqueId(prefix: string, len = 10): string {
+  const bytes = randomBytes(len);
+  let out = '';
+  for (const b of bytes) out += ALPHABET[b % ALPHABET.length];
+  return `${prefix}${out}`;
+}
+
+/* ---------------- sessions ---------------- */
+export type Persona = `customer:${string}` | 'merchant:sharma' | 'rider:imran';
+export interface Grant {
+  runId: string;
+  persona: Persona;
+}
+export interface Session {
+  id: string;
+  role: 'viewer' | 'presenter';
+  grants: Grant[];
+  stage: Record<string, string>;
+}
+declare module 'express-serve-static-core' {
+  interface Request {
+    session: Session;
+    requestId: string;
+  }
+}
+
+const COOKIE = 'pw_sid';
+
+function parseCookies(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+export function loadSession(db: Db, id: string): Session | null {
+  const row = db.prepare('SELECT id, role, grants, stage FROM sessions WHERE id = ?').get(id) as
+    | { id: string; role: Session['role']; grants: string; stage: string }
+    | undefined;
+  if (!row) return null;
+  return { id: row.id, role: row.role, grants: JSON.parse(row.grants), stage: JSON.parse(row.stage) };
+}
+
+export function saveSession(db: Db, s: Session) {
+  db.prepare('UPDATE sessions SET role = ?, grants = ?, stage = ? WHERE id = ?').run(s.role, JSON.stringify(s.grants), JSON.stringify(s.stage), s.id);
+}
+
+export function sessionMiddleware(db: Db) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    req.requestId = opaqueId('req-', 8);
+    const sid = parseCookies(req.headers.cookie)[COOKIE];
+    let s = sid && /^sid-[A-Z0-9]{24}$/.test(sid) ? loadSession(db, sid) : null;
+    if (!s) {
+      s = { id: opaqueId('sid-', 24), role: 'viewer', grants: [], stage: {} };
+      db.prepare('INSERT INTO sessions (id, role, grants, stage, created_at) VALUES (?, ?, ?, ?, ?)').run(s.id, s.role, '[]', '{}', nowIso());
+      res.setHeader('Set-Cookie', `${COOKIE}=${s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`);
+    }
+    req.session = s;
+    next();
+  };
+}
+
+/** Same-origin guard for state-changing requests driven by the cookie session. */
+export function csrfGuard(req: Request, _res: Response, next: NextFunction) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (req.headers['x-pw-demo'] !== '1') return next(new AppError('CSRF', 403, 'This request was blocked. Reload the page and try again.'));
+  const origin = req.headers.origin;
+  if (origin) {
+    const host = req.headers.host;
+    try {
+      if (new URL(origin).host !== host) return next(new AppError('CSRF', 403, 'Cross-site request blocked.'));
+    } catch {
+      return next(new AppError('CSRF', 403, 'Cross-site request blocked.'));
+    }
+  }
+  next();
+}
+
+export function hasGrant(s: Session, runId: string, persona: Persona) {
+  return s.grants.some((g) => g.runId === runId && g.persona === persona);
+}
+export function requireGrant(s: Session, runId: string, persona: Persona) {
+  if (!hasGrant(s, runId, persona)) {
+    throw new AppError('FORBIDDEN', 403, 'This demo view belongs to a different persona. Open it from the demo console.');
+  }
+}
+export function anyGrant(s: Session, runId: string) {
+  return s.grants.some((g) => g.runId === runId);
+}
+export function actorOf(p: Persona) {
+  return p;
+}
+
+/* ---------------- idempotent commands ---------------- */
+export function stableHash(payload: unknown): string {
+  const norm = (v: unknown): unknown =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, norm(x)]))
+      : Array.isArray(v)
+        ? v.map(norm)
+        : v;
+  return createHash('sha256').update(JSON.stringify(norm(payload))).digest('hex');
+}
+
+export function findCommand(db: Db, runId: string, scope: string, key: string, payload: unknown): string | null {
+  const row = db.prepare('SELECT payload_hash, resource_id FROM commands WHERE run_id = ? AND scope = ? AND idem_key = ?').get(runId, scope, key) as
+    | { payload_hash: string; resource_id: string }
+    | undefined;
+  if (!row) return null;
+  if (row.payload_hash !== stableHash(payload)) {
+    throw new AppError('IDEMPOTENCY_KEY_REUSED', 409, 'This request key was already used for a different request. Start again from a fresh review.');
+  }
+  return row.resource_id;
+}
+
+export function saveCommand(db: Db, runId: string, scope: string, key: string, actor: string, payload: unknown, resourceId: string) {
+  db.prepare('INSERT INTO commands (run_id, scope, idem_key, actor, payload_hash, resource_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    runId,
+    scope,
+    key,
+    actor,
+    stableHash(payload),
+    resourceId,
+    nowIso(),
+  );
+}
+
+export function validKey(k: unknown): k is string {
+  return typeof k === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(k);
+}
+
+/* ---------------- server-sent events ---------------- */
+export class Hub {
+  private subs = new Map<string, Set<Response>>();
+  subscribe(runId: string, res: Response) {
+    let set = this.subs.get(runId);
+    if (!set) this.subs.set(runId, (set = new Set()));
+    set.add(res);
+    return () => set!.delete(res);
+  }
+  notify(runId: string, module: string) {
+    const set = this.subs.get(runId);
+    if (!set) return;
+    const msg = `event: change\ndata: ${JSON.stringify({ module, at: Date.now() })}\n\n`;
+    for (const r of set) r.write(msg);
+  }
+  closeAll() {
+    for (const set of this.subs.values()) for (const r of set) r.end();
+    this.subs.clear();
+  }
+}
+
+export function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
