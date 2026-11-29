@@ -1,0 +1,2 @@
+PASS merchant frame showed DEMO-BK-001 and "1 receipt" 563 ms after the customer receipt
+PASS merchant frame showed DEMO-BK-001 and "1 receipt" 586 ms after the customer receipt

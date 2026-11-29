@@ -101,7 +101,7 @@ export function hasGrant(s: Session, runId: string, persona: Persona) {
 }
 export function requireGrant(s: Session, runId: string, persona: Persona) {
   if (!hasGrant(s, runId, persona)) {
-    throw new AppError('FORBIDDEN', 403, 'This demo view belongs to a different persona. Open it from the demo console.');
+    throw new AppError('FORBIDDEN', 403, 'This page belongs to a different account. Open it again from the start page.');
   }
 }
 export function anyGrant(s: Session, runId: string) {

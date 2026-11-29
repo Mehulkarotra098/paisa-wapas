@@ -17,12 +17,12 @@ export interface RunRow {
 
 export async function getRun(db: Db, runId: string): Promise<RunRow> {
   const row = await db.get('SELECT id, scene, owner_sid, status, created_at FROM runs WHERE id = ?', runId) as RunRow | undefined;
-  if (!row) throw new AppError('RUN_NOT_FOUND', 404, 'This demo scene was not found. Open it from the demo console.');
+  if (!row) throw new AppError('RUN_NOT_FOUND', 404, 'This page has expired. Open it again from the start page.');
   return row;
 }
 export async function activeRun(db: Db, runId: string): Promise<RunRow> {
   const run = await getRun(db, runId);
-  if (run.status !== 'ACTIVE') throw new AppError('RUN_RESET', 410, 'This scene was reset. Open the fresh link from the demo console.');
+  if (run.status !== 'ACTIVE') throw new AppError('RUN_RESET', 410, 'This session was restarted. Open the fresh link from the start page.');
   return run;
 }
 
@@ -112,7 +112,7 @@ export async function grantPersona(ctx: Ctx, s: Session, body: { checkoutRef?: u
     await logEvent(ctx.db, row.run_id, persona, 'DEMO_PERSONA_SELECTED', {});
     return { runId: row.run_id, persona };
   }
-  if (typeof body.runId !== 'string' || typeof body.persona !== 'string') throw new AppError('BAD_REQUEST', 400, 'Choose a demo persona.');
+  if (typeof body.runId !== 'string' || typeof body.persona !== 'string') throw new AppError('BAD_REQUEST', 400, 'Choose who you are.');
   const run = await activeRun(ctx.db, body.runId);
   const allowed = run.scene === 'bakipay' ? ['merchant:sharma'] : ['rider:imran'];
   if (!allowed.includes(body.persona)) throw new AppError('PERSONA_NOT_IN_SCENE', 403, 'That persona is not part of this scene.');

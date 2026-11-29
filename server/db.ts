@@ -308,7 +308,7 @@ export function nowIso() {
 
 export async function readState<T>(db: Db, runId: string, module: string): Promise<{ version: number; doc: T }> {
   const row = (await db.get('SELECT version, doc FROM state WHERE run_id = ? AND module = ?', runId, module)) as { version: number; doc: string } | undefined;
-  if (!row) throw new AppError('NOT_FOUND', 404, 'This demo scene was not found. Start a fresh run from the demo console.');
+  if (!row) throw new AppError('NOT_FOUND', 404, 'This page has expired. Open it again from the start page.');
   return { version: row.version, doc: JSON.parse(row.doc) as T };
 }
 

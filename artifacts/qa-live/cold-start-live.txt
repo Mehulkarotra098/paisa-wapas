@@ -1,0 +1,6 @@
+health #1 200 total=0.200527s ttfb=0.200451s
+health #2 200 total=0.119796s ttfb=0.119701s
+health #3 200 total=0.114096s ttfb=0.114026s
+page / 200 total=0.052152s
+
+[exited with code 0]

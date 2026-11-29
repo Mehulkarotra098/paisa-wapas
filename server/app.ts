@@ -225,7 +225,7 @@ export function createApp(opts: AppOptions) {
         ? err
         : err instanceof SyntaxError
           ? new AppError('BAD_JSON', 400, 'The request could not be read.')
-          : new AppError('INTERNAL', 500, 'Something went wrong on the demo server. Your last confirmed receipt is safe; reload to check.', true);
+          : new AppError('INTERNAL', 500, 'Something went wrong on our side. Your last confirmed receipt is safe; reload to check.', true);
     if (!(err instanceof AppError) && !(err instanceof SyntaxError)) console.error(`[${req.requestId}]`, (err as Error)?.message);
     res.status(appErr.status).json(errorBody(appErr, req.requestId ?? 'n/a'));
   });
