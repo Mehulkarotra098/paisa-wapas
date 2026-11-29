@@ -1679,3 +1679,73 @@ s.money {
   font-weight: 700;
   color: var(--navy);
 }
+
+/* ---------- JOD prompt-spec pieces ---------- */
+.step-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.step-n {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.stmt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px;
+}
+.stmt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stmt-name {
+  font-weight: 700;
+  color: var(--navy);
+}
+.stmt-amount {
+  font-size: 1.35rem;
+  color: var(--navy);
+}
+.stmt-total {
+  font-weight: 600;
+  color: var(--navy);
+}
+.badge-btn {
+  border: 1px solid var(--warn-line);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  min-height: 32px;
+}
+.refund-hero {
+  border-color: var(--gold);
+}
+.demo-portal {
+  border-style: dashed;
+  border-color: var(--warn-line);
+}
+
+/* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
+   content instead of docking, so it never covers the key amount */
+@media (max-height: 520px) {
+  .action-bar.sticky-mobile {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+}

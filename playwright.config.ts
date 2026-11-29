@@ -7,8 +7,9 @@ export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
   expect: { timeout: 10_000 },
-  fullyParallel: false,
-  workers: 1,
+  // every test makes its own presenter session and scene runs, so tests are isolated and can run side by side
+  fullyParallel: true,
+  workers: Number(process.env.PW_WORKERS ?? 4),
   retries: 0,
   reporter: [['list']],
   outputDir: 'test-results',

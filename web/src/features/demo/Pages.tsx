@@ -18,7 +18,7 @@ interface BeatResult {
 }
 interface Results {
   beats: BeatResult[];
-  outcomes: { scene: string; runId: string; id: string; module: string; amountPaise: number; createdAt: string }[];
+  outcomes: { scene: string; runId: string; id: string; module: string; amountPaise: number; createdAt: string; estimate?: boolean }[];
 }
 
 export function ResultsPage() {
@@ -121,9 +121,15 @@ export function ResultsPage() {
                 <ul className="stack-sm" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {r.outcomes.map((o) => (
                     <li key={`${o.runId}-${o.id}`} className="spread">
-                      <Link to={`/r/${o.runId}/${o.id}`} className="receipt-id">
-                        {o.id}
-                      </Link>
+                      {o.estimate ? (
+                        <span className="receipt-id">
+                          {o.id} <span className="hint">· {t('results.estimateOnly')}</span>
+                        </span>
+                      ) : (
+                        <Link to={`/r/${o.runId}/${o.id}`} className="receipt-id">
+                          {o.id}
+                        </Link>
+                      )}
                       <span className="small muted">{fmtTime(o.createdAt)}</span>
                       <Money paise={o.amountPaise} strong />
                     </li>

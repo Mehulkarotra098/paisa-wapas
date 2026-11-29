@@ -13,7 +13,7 @@ import {
   type Payment,
 } from '../../server/domain/bakipay';
 import { applyReversal, seedAk, summary, validateReleaseAmount, type AkState } from '../../server/domain/aajkikamai';
-import { buildDraft, caseStatus, newCase, reconcile, seedJod, assertSupportedYear } from '../../server/domain/jod';
+import { buildDraft, caseStatus, newCase, preview, reconcile, seedJod, assertSupportedYear } from '../../server/domain/jod';
 
 const refs = { ramesh: 'r', sunita: 's', anil: 'a', kavita: 'k', amit: 'm' };
 
@@ -237,6 +237,17 @@ describe('JOD fixture arithmetic', () => {
     expect(d.illustrativeTaxPaise).toBe(0);
     expect(d.estimatedRefundPaise).toBe(rs(3960));
     expect(d.form).toBe('ITR-4 · Section 44AD (demo)');
+  });
+
+  it('preview: estimate ₹3,960 either way; gross ₹7,32,000 / ₹7,20,000 by choice; none for review cases', () => {
+    const { s, c } = ready('normal');
+    expect(preview(s, c)).toMatchObject({ grossPaise: null, presumptivePaise: null, estimatedRefundPaise: rs(3960) });
+    c.incentiveChoice = 'SEPARATE';
+    expect(preview(s, c)).toMatchObject({ grossPaise: rs(732000), presumptivePaise: rs(43920), estimatedRefundPaise: rs(3960) });
+    c.incentiveChoice = 'INCLUDED';
+    expect(preview(s, c)).toMatchObject({ grossPaise: rs(720000), presumptivePaise: rs(43200), estimatedRefundPaise: rs(3960) });
+    c.profile.otherIncome = 'YES';
+    expect(preview(s, c)).toBeNull();
   });
 
   it('JD-02 already included keeps ₹7,20,000; unsure blocks the draft', () => {

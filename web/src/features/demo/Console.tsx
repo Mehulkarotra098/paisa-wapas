@@ -446,6 +446,9 @@ export function ConsolePage() {
             )}
 
             <div className="row">
+              <Link to="/stage" className="btn btn-primary">
+                {t('console.stageLink')}
+              </Link>
               <Link to="/demo/results" className="btn btn-secondary">
                 {t('console.resultsLink')}
               </Link>

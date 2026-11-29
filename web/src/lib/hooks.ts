@@ -105,9 +105,10 @@ export function useCountUp(target: number, ms = 600) {
     const a = from.current;
     let raf = 0;
     const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
+      // rAF timestamps can be slightly earlier than performance.now(): clamp so the value never undershoots
+      const k = Math.max(0, Math.min(1, (now - start) / ms));
       const eased = 1 - Math.pow(1 - k, 3);
-      setValue(Math.round((a + (target - a) * eased) / 100) * 100);
+      setValue(Math.max(0, Math.round((a + (target - a) * eased) / 100) * 100));
       if (k < 1) raf = requestAnimationFrame(tick);
       else from.current = target;
     };

@@ -4,8 +4,7 @@ import { api, freshStage, shot } from './fixtures';
 
 async function axe(page: import('@playwright/test').Page) {
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-  const serious = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-  return serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
+  return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`);
 }
 
 test.describe('Accessibility and language', () => {
@@ -27,7 +26,6 @@ test.describe('Accessibility and language', () => {
       await page.waitForTimeout(300);
       problems.push(...(await axe(page)).map((x) => `${p} → ${x}`));
     }
-    // JOD review and draft
     await page.goto(`/jod?run=${run('jod-mismatch')}`);
     await page.getByRole('button', { name: 'Use sample records' }).click();
     await page.getByRole('heading', { name: 'Review your records' }).waitFor();
@@ -35,38 +33,27 @@ test.describe('Accessibility and language', () => {
     expect(problems).toEqual([]);
   });
 
-  test('QA-04 keyboard only: Ramesh pays the combined amount without a mouse', async ({ page, context }, info) => {
+  test('QA-04 keyboard only: Ramesh pays ₹1,240 without a mouse and focus lands on the receipt', async ({ page, context }, info) => {
     test.skip(info.project.name === 'phone', 'keyboard pass runs on desktop');
     const { ref } = await freshStage(context);
     await page.goto(`/bakipay/checkout/${ref('ramesh')}`);
     await expect(page.getByRole('heading', { name: 'Your bill' })).toBeFocused();
-    // tab to the radio group, arrow to the combined option
-    const radioToday = page.getByRole('radio', { name: /Pay today's bill only/ });
-    for (let i = 0; i < 12 && !(await radioToday.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-    await expect(radioToday).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('radio', { name: /Pay today \+ old dues/ })).toBeChecked();
-    await shot(page, info, 'kbd-focus-radio');
-    const review = page.getByRole('button', { name: 'Review payment' });
-    for (let i = 0; i < 6 && !(await review.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-    await expect(review).toBeFocused();
+    const pay = page.getByRole('button', { name: 'Pay ₹1,240' });
+    for (let i = 0; i < 15 && !(await pay.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(pay).toBeFocused();
+    await shot(page, info, 'kbd-focus-pay');
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Review payment' })).toBeFocused();
-    const confirm = page.getByRole('button', { name: /Confirm payment of ₹1,240/ });
-    for (let i = 0; i < 10 && !(await confirm.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
-    await expect(confirm).toBeFocused();
-    await shot(page, info, 'kbd-focus-confirm');
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Payment recorded' })).toBeFocused();
+    await expect(page.getByRole('heading', { name: '₹1,240 received' })).toBeFocused();
   });
 
-  test('Hinglish switch keeps amounts and changes the critical actions', async ({ page, context }, info) => {
+  test('Hinglish switch keeps amounts and the same meaning on critical lines', async ({ page, context }, info) => {
     const { run, ref } = await freshStage(context);
     await page.goto(`/bakipay/checkout/${ref('ramesh')}`);
     await page.getByRole('button', { name: 'Hinglish' }).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi-Latn');
-    await expect(page.getByText('Aaj ka bill abhi de sakte hain. Purana baki baad mein de sakte hain.', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Payment check karein' })).toBeVisible();
+    await expect(page.getByText('Ramesh ji, aap hamesha poora clear karte ho — ₹1,240 ek saath kar dein?')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pay ₹1,240' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ye galat hai' })).toBeVisible();
     await expect(page.getByText('₹940', { exact: true }).first()).toBeVisible();
     await shot(page, info, 'hinglish-checkout');
     await page.goto(`/aajkikamai?run=${run('ak-reversed')}`);
@@ -75,16 +62,14 @@ test.describe('Accessibility and language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-IN');
   });
 
-  test('QA-05 reduced motion keeps the flow working and readable', async ({ browser, context }, info) => {
+  test('QA-05 reduced motion keeps the flow working', async ({ browser, context }, info) => {
     test.skip(info.project.name === 'desktop', 'one pass is enough');
     const { ref } = await freshStage(context);
-    const state = await context.storageState();
-    const rm = await browser.newContext({ reducedMotion: 'reduce', storageState: state, viewport: { width: 390, height: 844 } });
+    const rm = await browser.newContext({ reducedMotion: 'reduce', storageState: await context.storageState(), viewport: { width: 390, height: 844 } });
     const page = await rm.newPage();
     await page.goto(`/bakipay/checkout/${ref('ramesh')}`);
-    await page.getByRole('button', { name: 'Review payment' }).click();
-    await page.getByRole('button', { name: /Confirm payment of ₹300/ }).click();
-    await expect(page.getByRole('heading', { name: 'Payment recorded' })).toBeVisible();
+    await page.getByRole('button', { name: 'Pay ₹300 only' }).click();
+    await expect(page.getByRole('heading', { name: '₹300 received' })).toBeVisible();
     await rm.close();
   });
 
@@ -92,10 +77,36 @@ test.describe('Accessibility and language', () => {
     const { run } = await freshStage(context);
     await page.goto(`/jod?run=${run('jod-normal')}`);
     await page.getByRole('button', { name: 'Use sample records' }).click();
-    await page.getByRole('checkbox', { name: /checked these rows/ }).check();
+    await page.getByRole('button', { name: 'Separate income' }).click();
+    await expect(page.locator('.refund-hero')).toContainText('₹7,32,000');
     await page.reload();
-    await expect(page.getByRole('checkbox', { name: /checked these rows/ })).toBeChecked();
+    await expect(page.locator('.refund-hero')).toContainText('₹7,32,000');
     const v = await api(context, 'GET', `/runs/${run('jod-normal')}/jod`);
-    expect(v.taxCase.rowsConfirmed).toBe(true);
+    expect(v.taxCase.incentiveChoice).toBe('SEPARATE');
+  });
+});
+
+test.describe('Stage', () => {
+  test('STAGE the projector shell runs BakiPay in its frames, updates the wallet bar live, and labels targets honestly', async ({ page }, info) => {
+    test.skip(info.project.name === 'phone', 'the stage is the projector view');
+    await page.goto('/stage');
+    await page.getByRole('button', { name: 'Start the demo' }).click();
+    await expect(page.getByRole('navigation', { name: 'Demo scenes' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Imran's demo wallet\s*₹120/);
+    await page.getByRole('button', { name: /Start timer/ }).click();
+    await expect(page.getByText(/Timing live · target 0:22/)).toBeVisible();
+    const phone = page.frameLocator('iframe[title="Customer\'s phone (demo)"]');
+    await phone.getByRole('button', { name: 'Simulate scan' }).click();
+    await phone.getByRole('button', { name: 'Pay ₹1,240' }).click();
+    await expect(phone.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Collected today\s*₹1,240/);
+    await expect(page.getByText(/Stopped at the endpoint · target 0:22/)).toBeVisible();
+    await shot(page, info, 'stage-bakipay');
+    expect(await axe(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Result' }).click();
+    await expect(page.getByText('22 seconds + 8 seconds + 4 minutes.')).toBeVisible();
+    await expect(page.getByText(/Targets from the plan, not measurements/)).toBeVisible();
+    await expect(page.getByText('₹1,240 collected')).toBeVisible();
+    await shot(page, info, 'stage-result');
   });
 });

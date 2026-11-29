@@ -6,7 +6,7 @@
   },
   {
     "size": "360",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {
@@ -71,7 +71,7 @@
   },
   {
     "size": "390",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {
@@ -136,7 +136,7 @@
   },
   {
     "size": "768",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {
@@ -192,6 +192,26 @@
   {
     "size": "768",
     "screen": "roadmap",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "768",
+    "screen": "stage-bakipay",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "768",
+    "screen": "stage-ak",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "768",
+    "screen": "stage-jod",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "768",
+    "screen": "stage-result",
     "horizontalOverflowPx": 0
   },
   {
@@ -201,7 +221,7 @@
   },
   {
     "size": "1440x900",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {
@@ -265,13 +285,33 @@
     "horizontalOverflowPx": 0
   },
   {
+    "size": "1440x900",
+    "screen": "stage-bakipay",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x900",
+    "screen": "stage-ak",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x900",
+    "screen": "stage-jod",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x900",
+    "screen": "stage-result",
+    "horizontalOverflowPx": 0
+  },
+  {
     "size": "1440x626",
     "screen": "console",
     "horizontalOverflowPx": 0
   },
   {
     "size": "1440x626",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {
@@ -330,13 +370,33 @@
     "horizontalOverflowPx": 0
   },
   {
+    "size": "1440x626",
+    "screen": "stage-bakipay",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x626",
+    "screen": "stage-ak",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x626",
+    "screen": "stage-jod",
+    "horizontalOverflowPx": 0
+  },
+  {
+    "size": "1440x626",
+    "screen": "stage-result",
+    "horizontalOverflowPx": 0
+  },
+  {
     "size": "zoom200",
     "screen": "console",
     "horizontalOverflowPx": 0
   },
   {
     "size": "zoom200",
-    "screen": "bk-choose",
+    "screen": "bk-bill",
     "horizontalOverflowPx": 0
   },
   {

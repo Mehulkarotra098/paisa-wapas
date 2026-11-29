@@ -138,11 +138,12 @@ export function StagePage() {
       </a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/demo" className="brand" aria-label={t('stage.consoleAria')}>
+          <Link to="/demo" className="brand">
             <BrandMark />
             <span style={{ minWidth: 0 }}>
               <span className="brand-name">Paisa Wapas</span>
               <span className="brand-sub">{t('stage.team')}</span>
+              <span className="sr-only"> · {t('stage.consoleAria')}</span>
             </span>
           </Link>
           <span className="topbar-spacer" />

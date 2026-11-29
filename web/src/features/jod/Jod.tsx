@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, get, post } from '../../lib/api';
 import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { AppShell, Badge, ErrorState, Explanation, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type Tone } from '../../components/ui';
+import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type Tone } from '../../components/ui';
 import type { Key } from '../../locales/en';
 
 type Payer = 'swiggy' | 'zomato' | 'rapido';
@@ -24,6 +24,7 @@ interface SourceDoc {
   version: number;
   period: string;
   rows: Row[];
+  tdsNote?: string;
 }
 interface MatchRow {
   payer: Payer;
@@ -92,6 +93,16 @@ interface JodView {
     profileIssues: string[];
     blockers: string[];
   };
+  preview?: {
+    form: string;
+    grossPaise: number | null;
+    presumptivePaise: number | null;
+    illustrativeTaxPaise: number;
+    estimatedRefundPaise: number;
+    unmatchedCreditsPaise: number;
+    grossIfSeparatePaise: number;
+    grossIfIncludedPaise: number;
+  } | null;
   sources?: SourceDoc[];
   explanations?: { path: string; reasonCode: string; params: Record<string, number | string>; evidenceIds: string[] }[];
   ruleVersion?: string;
@@ -257,14 +268,17 @@ export function JodReviewPage() {
   const { t } = useI18n();
   const nav = useNavigate();
   const res = useJod(runId);
-  const headRef = useFocusHeading<HTMLHeadingElement>(caseId);
+  const [step, setStep] = useState<'steps' | 'confirm'>('steps');
+  const headRef = useFocusHeading<HTMLHeadingElement>(`${caseId}-${step}`);
   const [busy, setBusy] = useState<string | null>(null);
   const [pending, setPending] = useState<{ field: string; value: unknown } | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [evidence, setEvidence] = useState<Payer | null>(null);
+  const [incOpen, setIncOpen] = useState(false);
+  const [incTicked, setIncTicked] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const v = res.data;
   const c = v?.taxCase;
-  /** what the control shows: the server value, or the choice being saved right now */
   const shown = <T,>(field: string, server: T): T => (pending && pending.field === field ? (pending.value as T) : server);
 
   const confirm = async (field: string, value: unknown) => {
@@ -283,15 +297,20 @@ export function JodReviewPage() {
       setPending(null);
     }
   };
-  const draft = async () => {
+  /** Approve: the server builds the draft from rules, then records approval of that exact version. */
+  const approve = async () => {
     if (!c) return;
-    setBusy('draft');
+    setBusy('approve');
     setErr(null);
     try {
-      await post(`/runs/${runId}/jod/cases/${c.id}/draft`);
+      const drafted = await post<JodView>(`/runs/${runId}/jod/cases/${c.id}/draft`);
+      const d = drafted.taxCase?.draftCurrent;
+      if (!d) throw new ApiError('NEEDS_CONFIRMATION', 422, 'Some records still need your confirmation.');
+      await post(`/runs/${runId}/jod/cases/${c.id}/draft/approve`, { draftVersion: d.version });
       nav(`/jod/draft/${c.id}?run=${runId}`);
     } catch (e) {
       setErr(e as ApiError);
+      void res.reload();
     } finally {
       setBusy(null);
     }
@@ -311,71 +330,81 @@ export function JodReviewPage() {
     );
   }
   const R = v.reconciliation;
+  const P = v.preview;
   const rapido = R.rows.find((r) => r.reasonCodes.includes('AIS_HIGHER_POSSIBLE_INCENTIVE'));
-  const unmatched = R.rows.filter((r) => r.tdsStatus !== 'MATCHED' && R.loaded['26as']);
+  const unmatched = R.loaded['26as'] ? R.rows.filter((r) => r.tdsStatus !== 'MATCHED') : [];
+  const statements = (v.sources ?? []).filter((d) => d.kind === 'PLATFORM_STATEMENT');
   const sourcesOrder: SourceDoc['key'][] = ['swiggy', 'zomato', 'rapido', 'ais', '26as'];
-  const ready = R.blockers.length === 0 && R.profileIssues.length === 0;
+  const incChoice = shown('incentive', c.incentiveChoice);
+  const incResolved = !rapido || (incChoice !== null && incChoice !== 'UNSURE');
+  const reviewBlocked = R.profileIssues.length > 0 || R.missing.length > 0;
+  const confirmReady = c.rowsConfirmed && incResolved && (!rapido || incTicked) && (unmatched.length === 0 || c.ackUnmatched);
 
   return (
     <AppShell module="JOD" persona={t('jod.persona')}>
-      <div className="page stack">
-        <PageHeading ref={headRef} eyebrow={`${c.labels.fy} · ${c.labels.ay}`} sub={t('jod.reviewSub')}>
-          {t('jod.reviewTitle')}
-        </PageHeading>
-        <div className="row">
-          <Badge tone={statusTone(c.status)}>{t(`jod.status.${c.status}` as Key)}</Badge>
-          {c.draftCurrent && (
-            <Link className="btn btn-secondary btn-sm" to={`/jod/draft/${c.id}?run=${runId}`}>
-              {t('jod.openDraft')}
-            </Link>
-          )}
-        </div>
-        {c.followUps.some((f) => f.status === 'RECORD_UPDATED_REVIEW_NEEDED') && (
-          <Notice tone="info" title={t('jod.recordUpdatedTitle')} live>
-            <p>{t('jod.recordUpdatedBody')}</p>
-          </Notice>
-        )}
+      <div className="page page-narrow stack has-action-bar">
+        {step === 'steps' && (
+          <>
+            <PageHeading ref={headRef} eyebrow={t('jod.whoYear', { fy: c.labels.fy })} sub={t('jod.apps')}>
+              {t('jod.reviewTitle')}
+            </PageHeading>
+            <div className="row" style={{ gap: 8 }}>
+              <Badge tone="info" icon="doc">
+                {t('jod.noForm16')}
+              </Badge>
+              <Badge tone="neutral" icon="lock">
+                {t('jod.panMasked')}
+              </Badge>
+              <Badge tone={statusTone(c.status)}>{t(`jod.status.${c.status}` as Key)}</Badge>
+            </div>
+            {c.followUps.some((f) => f.status === 'RECORD_UPDATED_REVIEW_NEEDED') && (
+              <Notice tone="info" title={t('jod.recordUpdatedTitle')} live>
+                <p>{t('jod.recordUpdatedBody')}</p>
+              </Notice>
+            )}
 
-        <div className="layout-main-rail">
-          <div className="stack">
-            <section className="panel stack-sm" aria-labelledby="pf-h">
-              <h2 id="pf-h">{t('jod.preflight')}</h2>
-              <ul className="stack-sm" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-                {sourcesOrder.map((k) => (
-                  <li key={k} className="spread">
-                    <span>{t(`jod.src.${k}` as Key)}</span>
-                    {R.loaded[k] ? <Badge tone="ok">{t('jod.loaded')}</Badge> : <Badge tone="bad">{t('jod.missing')}</Badge>}
-                  </li>
-                ))}
-              </ul>
-              {R.missing.includes('26as') && (
-                <div className="row">
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => confirm('add26as', true)}>
-                    {t('jod.add26as')}
-                  </button>
-                  <span className="small muted">{t('jod.missingBody')}</span>
-                </div>
-              )}
+            {/* Step 1 — statements */}
+            <section className="stack-sm" aria-labelledby="s1-h">
+              <h2 id="s1-h" className="step-h">
+                <span className="step-n">1</span> {t('jod.step1')}
+              </h2>
+              <div className="stmt-grid">
+                {statements.map((d) => {
+                  const g = d.rows.find((x) => x.field === 'GROSS')!;
+                  const tds = d.rows.find((x) => x.field === 'TDS')!;
+                  return (
+                    <div key={d.id} className="panel panel-tight stmt-card">
+                      <span className="stmt-name">{PAYER[d.key as Payer]}</span>
+                      <Money paise={g.amountPaise} strong className="stmt-amount" />
+                      <span className="small muted">
+                        TDS <Money paise={tds.amountPaise} /> · {d.tdsNote}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="stmt-total">
+                {t('jod.statementTotal')} <Money paise={R.statementGrossPaise} strong /> · TDS <Money paise={R.statementTdsPaise} strong />
+              </p>
             </section>
 
-            <section className="panel stack" aria-labelledby="rows-h">
+            {/* Step 2 — match against tax records */}
+            <section className="panel stack" aria-labelledby="s2-h">
               <div className="panel-title">
-                <h2 id="rows-h">{t('jod.rowsTitle')}</h2>
-                <span className="small muted">{t('jod.rowsHint')}</span>
+                <h2 id="s2-h" className="step-h">
+                  <span className="step-n">2</span> {t('jod.step2')}
+                </h2>
               </div>
               <table className="data stackable">
                 <caption className="sr-only">{t('jod.rowsTitle')}</caption>
                 <thead>
                   <tr>
-                    <th scope="col">{t('jod.colSource')}</th>
+                    <th scope="col">{t('jod.colApp')}</th>
                     <th scope="col" className="r">
                       {t('jod.colStatement')}
                     </th>
                     <th scope="col" className="r">
                       {t('jod.colAis')}
-                    </th>
-                    <th scope="col" className="r">
-                      {t('jod.colTds')}
                     </th>
                     <th scope="col" className="r">
                       {t('jod.col26as')}
@@ -386,20 +415,27 @@ export function JodReviewPage() {
                 <tbody>
                   {R.rows.map((r) => (
                     <tr key={r.payer}>
-                      <td className="cell-head" data-label={t('jod.colSource')}>
+                      <td className="cell-head" data-label={t('jod.colApp')}>
                         {PAYER[r.payer]}
                       </td>
                       <td className="r" data-label={t('jod.colStatement')}>
                         <Money paise={r.statementGrossPaise} />
+                        <span className="hint" style={{ display: 'block' }}>
+                          TDS {inr(r.statementTdsPaise)}
+                        </span>
                       </td>
                       <td className="r" data-label={t('jod.colAis')}>
                         <span className="stack-sm" style={{ alignItems: 'flex-end', gap: 2 }}>
-                          {r.aisGrossPaise === null ? '—' : <Money paise={r.aisGrossPaise} />}
-                          <MatchBadge s={r.grossStatus} />
+                          {r.aisGrossPaise === null ? '—' : <Money paise={r.aisGrossPaise} strong={r.grossStatus !== 'MATCHED'} />}
+                          {r.grossStatus === 'AMOUNT_DIFFERENCE' && r.aisGrossPaise !== null ? (
+                            <button type="button" className="badge badge-warn badge-btn" aria-expanded={incOpen} aria-controls="inc-panel" onClick={() => setIncOpen((x) => !x)}>
+                              <Icon name="pause" size={14} />
+                              {t('jod.toConfirm', { amount: inr(r.aisGrossPaise - r.statementGrossPaise) })}
+                            </button>
+                          ) : (
+                            <MatchBadge s={r.grossStatus} />
+                          )}
                         </span>
-                      </td>
-                      <td className="r" data-label={t('jod.colTds')}>
-                        <Money paise={r.statementTdsPaise} />
                       </td>
                       <td className="r" data-label={t('jod.col26as')}>
                         <span className="stack-sm" style={{ alignItems: 'flex-end', gap: 2 }}>
@@ -414,88 +450,86 @@ export function JodReviewPage() {
                       </td>
                     </tr>
                   ))}
-                  <tr className="total">
-                    <td className="cell-head" data-label="">
-                      {t('jod.totals')}
-                    </td>
-                    <td className="r" data-label={t('jod.colStatement')}>
-                      <Money paise={R.statementGrossPaise} />
-                    </td>
-                    <td className="r" data-label={t('jod.colAis')} />
-                    <td className="r" data-label={t('jod.colTds')}>
-                      <Money paise={R.statementTdsPaise} />
-                    </td>
-                    <td className="r" data-label={t('jod.col26as')}>
-                      <Money paise={R.matchedCreditsPaise} />
-                    </td>
-                    <td data-label="" />
-                  </tr>
                 </tbody>
               </table>
-              <label className="check">
-                <input type="checkbox" checked={shown('rowsConfirmed', c.rowsConfirmed)} disabled={busy !== null || c.rowsConfirmed} onChange={() => confirm('rowsConfirmed', true)} />
-                <span>{t('jod.rowsConfirm')}</span>
-              </label>
+
+              {rapido && (incOpen || !incResolved) && (
+                <div id="inc-panel" className="hold-card" style={{ background: incResolved ? 'var(--gold-tint)' : undefined, borderColor: incResolved ? 'var(--gold)' : undefined, color: incResolved ? 'var(--text)' : undefined }}>
+                  <strong>{t('jod.incTitle', { amount: inr(R.incentiveCandidatePaise) })}</strong>
+                  <p>{t('jod.incExplain')}</p>
+                  <div className="row" style={{ gap: 8 }} role="group" aria-label={t('jod.incLegend')}>
+                    {(['SEPARATE', 'INCLUDED'] as const).map((o) => (
+                      <button key={o} type="button" className={`btn btn-sm ${incChoice === o ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={incChoice === o} disabled={busy !== null} onClick={() => (setIncOpen(true), void confirm('incentive', o))}>
+                        {t(`jod.incBtn.${o}` as Key)}
+                      </button>
+                    ))}
+                    <button type="button" className="btn btn-quiet btn-sm" aria-pressed={incChoice === 'UNSURE'} disabled={busy !== null} onClick={() => (setIncOpen(true), void confirm('incentive', 'UNSURE'))}>
+                      {t('jod.inc.UNSURE')}
+                    </button>
+                  </div>
+                  {P && (
+                    <p className="small">
+                      {incChoice === 'SEPARATE'
+                        ? t('jod.incResultSeparate', { gross: inr(P.grossIfSeparatePaise), refund: inr(P.estimatedRefundPaise) })
+                        : incChoice === 'INCLUDED'
+                          ? t('jod.incResultIncluded', { gross: inr(P.grossIfIncludedPaise), refund: inr(P.estimatedRefundPaise) })
+                          : t('jod.incEitherWay', { refund: inr(P.estimatedRefundPaise) })}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {unmatched.map((r) => (
+                <div key={r.payer} className="hold-card" role="status">
+                  <div className="spread">
+                    <strong>{t('jod.unmatchedHold', { amount: inr(r.statementTdsPaise - r.creditTdsPaise), payer: PAYER[r.payer] })}</strong>
+                    <Badge tone="warn">{t('status.held')}</Badge>
+                  </div>
+                  <p>{t('jod.unmatchedHoldBody', { payer: PAYER[r.payer] })}</p>
+                </div>
+              ))}
             </section>
 
-            {rapido && (
-              <section className="panel stack" aria-labelledby="inc-h" style={{ borderColor: c.incentiveChoice && c.incentiveChoice !== 'UNSURE' ? 'var(--divider)' : 'var(--warn-line)' }}>
-                <div className="panel-title">
-                  <h2 id="inc-h">{t('jod.incTitle', { amount: inr(R.incentiveCandidatePaise) })}</h2>
-                  {c.incentiveChoice && c.incentiveChoice !== 'UNSURE' ? <Badge tone="ok">{t('jod.confirmedByYou')}</Badge> : <Badge tone="warn">{t('explain.awaiting')}</Badge>}
+            {/* Step 3 — pre-flight */}
+            <section className="panel stack-sm" aria-labelledby="s3-h">
+              <h2 id="s3-h" className="step-h">
+                <span className="step-n">3</span> {t('jod.step3')}
+              </h2>
+              <ul className="stack-sm" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {sourcesOrder.map((k) => (
+                  <li key={k} className="spread">
+                    <span>{t(`jod.src.${k}` as Key)}</span>
+                    {R.loaded[k] ? <Badge tone="ok">{t('jod.loaded')}</Badge> : <Badge tone="bad">{t('jod.missing')}</Badge>}
+                  </li>
+                ))}
+                <li className="spread">
+                  <span>{t('jod.panAadhaar')}</span>
+                  <Badge tone="ok">{t('jod.sampleOk')}</Badge>
+                </li>
+                <li className="spread">
+                  <span>{t('jod.bankPrevalidated')}</span>
+                  <Badge tone="ok">{t('jod.sampleOk')}</Badge>
+                </li>
+              </ul>
+              {R.missing.includes('26as') && (
+                <div className="row">
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => confirm('add26as', true)}>
+                    {t('jod.add26as')}
+                  </button>
+                  <span className="small muted">{t('jod.missingBody')}</span>
                 </div>
-                {v.explanations
-                  ?.filter((e) => e.reasonCode === 'JOD_INCENTIVE_CANDIDATE')
-                  .map((e) => <Explanation key={e.reasonCode} reasonCode={e.reasonCode} params={e.params} evidenceIds={e.evidenceIds} path={e.path} awaiting={!c.incentiveChoice || c.incentiveChoice === 'UNSURE'} />)}
-                <fieldset disabled={busy !== null}>
-                  <legend className="label" style={{ fontSize: '1rem' }}>
-                    {t('jod.incLegend')}
-                  </legend>
-                  {(['SEPARATE', 'INCLUDED', 'UNSURE'] as const).map((o) => (
-                    <label key={o} className="choice">
-                      <input type="radio" name="inc" checked={shown('incentive', c.incentiveChoice) === o} onChange={() => confirm('incentive', o)} />
-                      <span className="choice-title">{t(`jod.inc.${o}` as Key)}</span>
-                      <span className="choice-amount">{o === 'SEPARATE' ? inr(R.statementGrossPaise + R.incentiveCandidatePaise) : o === 'INCLUDED' ? inr(R.statementGrossPaise) : ''}</span>
-                      <span className="choice-detail">{t(`jod.inc.${o}.detail` as Key)}</span>
-                    </label>
-                  ))}
-                </fieldset>
-              </section>
-            )}
-
-            {unmatched.length > 0 && (
-              <section className="panel stack" aria-labelledby="um-h" style={{ borderColor: c.ackUnmatched ? 'var(--divider)' : 'var(--warn-line)' }}>
-                <div className="panel-title">
-                  <h2 id="um-h">{t('jod.unmatchedTitle')}</h2>
-                  {c.ackUnmatched ? <Badge tone="ok">{t('jod.acknowledged')}</Badge> : <Badge tone="warn">{t('explain.awaiting')}</Badge>}
+              )}
+              <button type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} aria-expanded={profileOpen || R.profileIssues.length > 0} aria-controls="profile" onClick={() => setProfileOpen((x) => !x)}>
+                {t('jod.profileTitle')}
+              </button>
+              {(profileOpen || R.profileIssues.length > 0) && (
+                <div id="profile" className="stack-sm">
+                  <p className="small muted">{t('jod.profileHint')}</p>
+                  <ProfileQ label={t('jod.q.residency')} name="residency" value={shown('profile.residency', c.profile.residency)} options={[['RESIDENT', t('jod.a.resident')], ['NON_RESIDENT', t('jod.a.nonResident')]]} onPick={(x) => confirm('profile.residency', x)} disabled={busy !== null} />
+                  <ProfileQ label={t('jod.q.otherIncome')} name="otherIncome" value={shown('profile.otherIncome', c.profile.otherIncome)} options={[['NONE', t('jod.a.none')], ['YES', t('jod.a.yes')]]} onPick={(x) => confirm('profile.otherIncome', x)} disabled={busy !== null} />
+                  <ProfileQ label={t('jod.q.receipts')} name="receipts" value={shown('profile.receipts', c.profile.receipts)} options={[['DIGITAL', t('jod.a.digital')], ['SOME_CASH', t('jod.a.someCash')]]} onPick={(x) => confirm('profile.receipts', x)} disabled={busy !== null} />
                 </div>
-                {v.explanations
-                  ?.filter((e) => e.reasonCode === 'TAX_CREDIT_NOT_MATCHED')
-                  .map((e) => <Explanation key={e.reasonCode} reasonCode={e.reasonCode} params={e.params} evidenceIds={e.evidenceIds} path={e.path} />)}
-                <dl className="kv">
-                  <dt>{t('jod.matchedLabel')}</dt>
-                  <dd>
-                    <Money paise={R.matchedCreditsPaise} />
-                  </dd>
-                  <dt>{t('jod.awaitingDeductor')}</dt>
-                  <dd>
-                    <Money paise={R.unmatchedCreditsPaise} />
-                  </dd>
-                </dl>
-                <p className="small">{t('jod.unmatchedNext')}</p>
-                <label className="check">
-                  <input type="checkbox" checked={shown('ackUnmatched', c.ackUnmatched)} disabled={busy !== null || c.ackUnmatched} onChange={() => confirm('ackUnmatched', true)} />
-                  <span>{t('jod.ackLabel', { matched: inr(R.matchedCreditsPaise), unmatched: inr(R.unmatchedCreditsPaise) })}</span>
-                </label>
-              </section>
-            )}
-
-            <section className="panel stack" aria-labelledby="prof-h">
-              <h2 id="prof-h">{t('jod.profileTitle')}</h2>
-              <p className="small muted">{t('jod.profileHint')}</p>
-              <ProfileQ label={t('jod.q.residency')} name="residency" value={shown('profile.residency', c.profile.residency)} options={[['RESIDENT', t('jod.a.resident')], ['NON_RESIDENT', t('jod.a.nonResident')]]} onPick={(x) => confirm('profile.residency', x)} disabled={busy !== null} />
-              <ProfileQ label={t('jod.q.otherIncome')} name="otherIncome" value={shown('profile.otherIncome', c.profile.otherIncome)} options={[['NONE', t('jod.a.none')], ['YES', t('jod.a.yes')]]} onPick={(x) => confirm('profile.otherIncome', x)} disabled={busy !== null} />
-              <ProfileQ label={t('jod.q.receipts')} name="receipts" value={shown('profile.receipts', c.profile.receipts)} options={[['DIGITAL', t('jod.a.digital')], ['SOME_CASH', t('jod.a.someCash')]]} onPick={(x) => confirm('profile.receipts', x)} disabled={busy !== null} />
+              )}
               {R.profileIssues.length > 0 && (
                 <Notice tone="bad" title={t('jod.needsReviewTitle')} live>
                   <p>{t('jod.needsReviewBody')}</p>
@@ -507,60 +541,92 @@ export function JodReviewPage() {
                 </Notice>
               )}
             </section>
-          </div>
 
-          <aside className="stack rail-sticky" aria-label={t('jod.summaryAria')}>
-            <section className="panel stack-sm" aria-labelledby="sum-h">
-              <h2 id="sum-h">{t('jod.summary')}</h2>
-              <dl className="kv">
-                <dt>{t('jod.statementGross')}</dt>
-                <dd>
-                  <Money paise={R.statementGrossPaise} />
-                </dd>
-                {c.incentiveChoice === 'SEPARATE' && (
-                  <>
-                    <dt>{t('jod.plusIncentive')}</dt>
-                    <dd>
-                      <Money paise={R.incentiveCandidatePaise} />
-                    </dd>
-                  </>
-                )}
-                <dt className="kv-total">{t('jod.grossToDeclare')}</dt>
-                <dd className="kv-total">{c.incentiveChoice === 'UNSURE' || (rapido && !c.incentiveChoice) ? t('jod.pendingChoice') : <Money paise={R.statementGrossPaise + (c.incentiveChoice === 'SEPARATE' ? R.incentiveCandidatePaise : 0)} />}</dd>
-                <dt>{t('jod.tdsOnStatements')}</dt>
-                <dd>
-                  <Money paise={R.statementTdsPaise} />
-                </dd>
-                <dt>{t('jod.matchedLabel')}</dt>
-                <dd>{R.loaded['26as'] ? <Money paise={R.matchedCreditsPaise} /> : '—'}</dd>
-                {R.unmatchedCreditsPaise > 0 && R.loaded['26as'] && (
-                  <>
-                    <dt>{t('jod.awaitingDeductor')}</dt>
-                    <dd>
-                      <Money paise={R.unmatchedCreditsPaise} />
-                    </dd>
-                  </>
-                )}
-              </dl>
-              {!ready && R.profileIssues.length === 0 && (
-                <div className="stack-sm">
-                  <h3 className="small muted">{t('jod.stillToDo')}</h3>
-                  <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                    {R.blockers.map((b) => (
-                      <li key={b}>{t(`jod.blocker.${b}` as Key)}</li>
-                    ))}
-                  </ul>
-                </div>
+            {/* Step 4 — the estimate */}
+            <section className="panel stack-sm refund-hero" aria-labelledby="s4-h">
+              <h2 id="s4-h" className="step-h">
+                <span className="step-n">4</span> {t('jod.step4')}
+              </h2>
+              {P ? (
+                <>
+                  <span className="label">{t('jod.yourEstimate')}</span>
+                  <Money paise={P.estimatedRefundPaise} className="hero-amount" strong />
+                  {P.unmatchedCreditsPaise > 0 && <p className="small" style={{ color: 'var(--warn-fg)', fontWeight: 600 }}>{t('jod.plusAwaiting', { amount: inr(P.unmatchedCreditsPaise) })}</p>}
+                  <p className="small">
+                    {P.grossPaise !== null && P.presumptivePaise !== null
+                      ? t('jod.heroSub', { gross: inr(P.grossPaise), profit: inr(P.presumptivePaise) })
+                      : t('jod.heroSubPending')}
+                  </p>
+                </>
+              ) : (
+                <p className="muted">{reviewBlocked ? t('jod.draftBlockedReview') : t('jod.draftBlocked')}</p>
               )}
-              <InlineError error={err} />
-              <button type="button" className="btn btn-primary btn-block" disabled={!ready || busy !== null} aria-disabled={!ready} onClick={draft}>
-                {busy === 'draft' && <span className="spinner" aria-hidden="true" />}
-                {c.draftCurrent ? t('jod.openDraft') : t('jod.prepareDraft')}
-              </button>
-              {!ready && <p className="small muted">{R.profileIssues.length ? t('jod.draftBlockedReview') : t('jod.draftBlocked')}</p>}
             </section>
-          </aside>
-        </div>
+
+            <InlineError error={err} />
+            <div className="action-bar sticky-mobile">
+              <button type="button" className="btn btn-primary btn-block" disabled={!P || busy !== null} aria-disabled={!P} onClick={() => setStep('confirm')}>
+                {c.draftCurrent ? t('jod.openDraft') : t('jod.reviewAndFile')}
+              </button>
+              <p className="small muted split-line">{t('jod.reviewAndFileSub')}</p>
+            </div>
+            <p className="small muted">{t('jod.manualLine')}</p>
+          </>
+        )}
+
+        {step === 'confirm' && (
+          <>
+            <PageHeading ref={headRef} eyebrow={t('jod.whoYear', { fy: c.labels.fy })} sub={t('jod.confirmSub')}>
+              {t('jod.confirmTitle')}
+            </PageHeading>
+            <section className="panel stack-sm">
+              <label className="check">
+                <input type="checkbox" checked={shown('rowsConfirmed', c.rowsConfirmed)} disabled={busy !== null || c.rowsConfirmed} onChange={() => confirm('rowsConfirmed', true)} />
+                <span>{t('jod.rowsConfirm')}</span>
+              </label>
+              {rapido && (
+                <label className="check">
+                  <input type="checkbox" checked={incTicked && incResolved} disabled={!incResolved} onChange={(e) => setIncTicked(e.target.checked)} />
+                  <span>
+                    {incResolved
+                      ? t('jod.confirmInc', { amount: inr(R.incentiveCandidatePaise), choice: t(`jod.incBtn.${incChoice as 'SEPARATE' | 'INCLUDED'}` as Key) })
+                      : t('jod.confirmIncPending', { amount: inr(R.incentiveCandidatePaise) })}
+                  </span>
+                </label>
+              )}
+              {unmatched.length > 0 && (
+                <label className="check">
+                  <input type="checkbox" checked={shown('ackUnmatched', c.ackUnmatched)} disabled={busy !== null || c.ackUnmatched} onChange={() => confirm('ackUnmatched', true)} />
+                  <span>{t('jod.ackLabel', { matched: inr(R.matchedCreditsPaise), unmatched: inr(R.unmatchedCreditsPaise) })}</span>
+                </label>
+              )}
+              {P && (
+                <dl className="kv" style={{ marginTop: 8 }}>
+                  <dt>{t('jod.grossToDeclare')}</dt>
+                  <dd>{P.grossPaise !== null ? <Money paise={P.grossPaise} /> : t('jod.pendingChoice')}</dd>
+                  <dt>{t('jod.illustrativeTax')}</dt>
+                  <dd>
+                    <Money paise={P.illustrativeTaxPaise} />
+                  </dd>
+                  <dt className="kv-total">{t('jod.estimate')}</dt>
+                  <dd className="kv-total">
+                    <Money paise={P.estimatedRefundPaise} />
+                  </dd>
+                </dl>
+              )}
+            </section>
+            <InlineError error={err} />
+            <div className="action-bar sticky-mobile">
+              <button type="button" className="btn btn-primary btn-block" disabled={!confirmReady || busy !== null} onClick={approve}>
+                {busy === 'approve' && <span className="spinner" aria-hidden="true" />}
+                {t('jod.approve')}
+              </button>
+              <button type="button" className="btn btn-secondary btn-block" onClick={() => setStep('steps')}>
+                {t('common.back')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
       <EvidenceSheet payer={evidence} onClose={() => setEvidence(null)} sources={v.sources ?? []} />
     </AppShell>
@@ -596,9 +662,7 @@ function ProfileQ({ label, name, value, options, onPick, disabled }: { label: st
 
 function EvidenceSheet({ payer, onClose, sources }: { payer: Payer | null; onClose: () => void; sources: SourceDoc[] }) {
   const { t } = useI18n();
-  const rows = payer
-    ? sources.flatMap((d) => d.rows.filter((r) => r.payer === payer).map((r) => ({ d, r })))
-    : [];
+  const rows = payer ? sources.flatMap((d) => d.rows.filter((r) => r.payer === payer).map((r) => ({ d, r }))) : [];
   return (
     <Sheet open={payer !== null} onClose={onClose} title={payer ? t('jod.evidenceTitle', { payer: PAYER[payer] }) : ''} id="ev">
       <p className="small muted">{t('jod.evidenceIntro')}</p>
@@ -627,26 +691,45 @@ function EvidenceSheet({ payer, onClose, sources }: { payer: Payer | null; onClo
   );
 }
 
-/* ======================= /jod/draft/:caseId ======================= */
+/* ======================= /jod/draft/:caseId — guided handoff ======================= */
 export function JodDraftPage() {
   const { caseId = '' } = useParams();
   const [sp] = useSearchParams();
   const runId = sp.get('run') ?? '';
   const { t } = useI18n();
   const res = useJod(runId);
-  const headRef = useFocusHeading<HTMLHeadingElement>(caseId);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
-  const [code, setCode] = useState('');
   const v = res.data;
   const c = v?.taxCase;
+  const headRef = useFocusHeading<HTMLHeadingElement>(`${caseId}-${c?.status}`);
 
-  const act = async (name: string, path: string, body?: unknown) => {
-    setBusy(name);
+  const call = async (path: string, body?: unknown) => {
+    const out = await post<JodView>(`/runs/${runId}/jod/cases/${caseId}/${path}`, body);
+    res.setData(out);
+    return out;
+  };
+  const approve = async (draftVersion: number) => {
+    setBusy('approve');
     setErr(null);
     try {
-      const out = await post<JodView>(`/runs/${runId}/jod/cases/${caseId}/${path}`, body);
-      res.setData(out);
+      await call('draft/approve', { draftVersion });
+    } catch (e) {
+      setErr(e as ApiError);
+      void res.reload();
+    } finally {
+      setBusy(null);
+    }
+  };
+  /** Two distinct demo records: submission first, then e-verification with the code that submission generated. */
+  const submitAndVerify = async (draftVersion: number) => {
+    setBusy('submit');
+    setErr(null);
+    try {
+      let out = c?.submission ? res.data! : await call('demo-submission', { draftVersion });
+      const code = out.taxCase?.submission?.demoCode;
+      if (!code) throw new ApiError('SUBMISSION_REQUIRED', 409, 'Record the demo submission first.');
+      out = await call('demo-verification', { demoCode: code });
     } catch (e) {
       setErr(e as ApiError);
       void res.reload();
@@ -669,23 +752,18 @@ export function JodDraftPage() {
     );
   }
   const d = c.draftCurrent ?? (c.submission ? c.draft : null);
-  const steps: { key: string; label: string; state: 'done' | 'current' | 'todo' }[] = (() => {
-    const s = c.status;
-    const order = ['DRAFT_READY', 'DRAFT_APPROVED', 'DEMO_SUBMITTED', 'DEMO_VERIFIED'];
-    const idx = order.indexOf(s);
-    return [
-      { key: 'ready', label: t('jod.step.ready') },
-      { key: 'approved', label: t('jod.step.approved') },
-      { key: 'submitted', label: t('jod.step.submitted') },
-      { key: 'verified', label: t('jod.step.verified') },
-    ].map((x, i) => ({ ...x, state: idx > i || (idx === 3 && i === 3) ? 'done' : idx === i ? 'current' : 'todo' }));
-  })();
+  const order = ['DRAFT_READY', 'DRAFT_APPROVED', 'DEMO_SUBMITTED', 'DEMO_VERIFIED'];
+  const idx = order.indexOf(c.status);
+  const steps = [t('jod.step.ready'), t('jod.step.approved'), t('jod.step.submitted'), t('jod.step.verified')].map((label, i) => ({
+    label,
+    state: (idx > i || (idx === 3 && i === 3) ? 'done' : idx === i ? 'current' : 'todo') as 'done' | 'current' | 'todo',
+  }));
 
   return (
     <AppShell module="JOD" persona={t('jod.persona')}>
-      <div className="page stack">
-        <PageHeading ref={headRef} eyebrow={`${c.labels.fy} · ${c.labels.ay}`} sub={t('jod.draftSub')}>
-          {t('jod.draftTitle')}
+      <div className="page page-narrow stack">
+        <PageHeading ref={headRef} eyebrow={t('jod.whoYear', { fy: c.labels.fy })} sub={c.status === 'DEMO_VERIFIED' ? undefined : t('jod.draftSub')}>
+          {c.status === 'DEMO_VERIFIED' ? t('jod.doneTitle') : t('jod.draftTitle')}
         </PageHeading>
         {!d ? (
           <Notice tone="warn" title={t('jod.noCurrentDraft')}>
@@ -700,7 +778,7 @@ export function JodDraftPage() {
           <>
             <ol className="stepper" aria-label={t('jod.stepsAria')}>
               {steps.map((s) => (
-                <li key={s.key} data-state={s.state} aria-current={s.state === 'current' ? 'step' : undefined}>
+                <li key={s.label} data-state={s.state} aria-current={s.state === 'current' ? 'step' : undefined}>
                   <Icon name={s.state === 'done' ? 'checkCircle' : s.state === 'current' ? 'clock' : 'info'} size={16} />
                   <span>
                     {s.label}
@@ -714,159 +792,130 @@ export function JodDraftPage() {
                 <p>{t('jod.changedAfterSubmitBody')}</p>
               </Notice>
             )}
-            <div className="layout-main-rail">
-              <div className="stack">
-                <section className="panel stack" aria-labelledby="fs-h">
-                  <div className="panel-title">
-                    <h2 id="fs-h">{t('jod.filingSummary')}</h2>
-                    <Badge tone="info" icon="doc">
-                      {t('jod.demoSummary')}
-                    </Badge>
-                  </div>
-                  <dl className="kv">
-                    <dt>{t('jod.formLabel')}</dt>
-                    <dd>{d.form}</dd>
-                  </dl>
-                  <table className="data">
-                    <caption className="sr-only">{t('jod.filingSummary')}</caption>
-                    <tbody>
-                      <SumRow label={t('jod.statementGross')} paise={d.statementGrossPaise} />
-                      {d.incentivePaise > 0 && <SumRow label={t('jod.plusIncentive')} paise={d.incentivePaise} />}
-                      <SumRow label={t('jod.grossToDeclare')} paise={d.grossPaise} strong />
-                      <SumRow label={t('jod.presumptive')} paise={d.presumptiveIncomePaise} />
-                      <SumRow label={t('jod.illustrativeTax')} paise={d.illustrativeTaxPaise} />
-                      <SumRow label={t('jod.tdsOnStatements')} paise={d.statementTdsPaise} />
-                      <SumRow label={t('jod.matchedLabel')} paise={d.matchedCreditsPaise} />
-                      {d.unmatchedCreditsPaise > 0 && <SumRow label={t('jod.awaitingDeductorExcluded')} paise={d.unmatchedCreditsPaise} />}
-                    </tbody>
-                  </table>
-                  <div className="panel panel-tight" style={{ borderColor: 'var(--primary)', background: 'var(--ok-bg)' }}>
-                    <div className="spread">
-                      <span className="label">{t('jod.estimate')}</span>
-                      <Money paise={d.estimatedRefundPaise} className="hero-amount" strong />
-                    </div>
-                    <p className="small" style={{ color: 'var(--ok-fg)' }}>
-                      {d.unmatchedCreditsPaise > 0 ? t('jod.estimateMismatch', { matched: inr(d.matchedCreditsPaise), unmatched: inr(d.unmatchedCreditsPaise) }) : t('jod.estimateNote')}
-                    </p>
-                  </div>
-                  <div className="stack-sm">
-                    <h3 className="small muted">{t('jod.assumptions')}</h3>
-                    <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-                      {d.assumptions.map((a) => (
-                        <li key={a}>{t(`jod.assume.${a}` as Key)}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  {c.followUps.length > 0 && (
-                    <div className="stack-sm">
-                      <h3 className="small muted">{t('jod.tasks')}</h3>
-                      {c.followUps.map((f) => (
-                        <div key={f.id} className="spread small">
-                          <span>{t('jod.taskDeductor', { amount: inr(f.amountPaise), payer: PAYER[f.payer] })}</span>
-                          <Badge tone={f.status === 'OPEN' ? 'warn' : 'info'}>{t(`jod.task.${f.status}` as Key)}</Badge>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <p className="small muted">
-                    {t('jod.versions', { rule: d.ruleVersion, draft: d.version, caseV: d.caseVersion })} · {t('jod.sourceRows', { n: d.sourceRowIds.length })}
-                  </p>
-                  <Notice tone="info" title={t('jod.refundWho')}>
-                    <p className="small">{t('jod.refundWhoBody')}</p>
-                  </Notice>
-                </section>
-              </div>
 
-              <aside className="stack rail-sticky no-print" aria-label={t('jod.actionsAria')}>
-                <section className="panel stack-sm" aria-labelledby="act-h">
-                  <h2 id="act-h">{t('jod.nextSteps')}</h2>
+            {c.status === 'DEMO_VERIFIED' && (
+              <section className="receipt fade-in" aria-label={t('jod.doneTitle')}>
+                <div className="receipt-head">
+                  <Icon name="checkCircle" size={44} />
+                  <div>
+                    <p style={{ fontWeight: 700, color: 'var(--navy)' }}>{t('jod.doneLine')}</p>
+                    <p className="small">{t('jod.doneHonest')}</p>
+                  </div>
+                </div>
+                <div className="receipt-body">
                   <div className="spread">
-                    <span className="small muted">{t('jod.estimate')}</span>
-                    <Money paise={d.estimatedRefundPaise} strong className="choice-amount" />
+                    <span className="muted">{t('jod.estimate')}</span>
+                    <Money paise={d.estimatedRefundPaise} className="hero-amount" strong />
                   </div>
-                  <InlineError error={err} />
-                  <div aria-live="polite" className="stack-sm">
-                    {c.status === 'DRAFT_READY' && (
-                      <>
-                        <p className="small">{t('jod.approveHint')}</p>
-                        <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} onClick={() => act('approve', 'draft/approve', { draftVersion: d.version })}>
-                          {t('jod.approve')}
-                        </button>
-                      </>
-                    )}
-                    {(c.status === 'DRAFT_APPROVED' || c.status === 'DEMO_SUBMITTED' || c.status === 'DEMO_VERIFIED') && (
-                      <Notice tone="ok" title={t('jod.approvedTitle')}>
-                        <p className="small">{t('jod.approvedBody')}</p>
-                      </Notice>
-                    )}
-                    {c.status !== 'DRAFT_READY' && (
-                      <>
-                        <a
-                          className="btn btn-secondary btn-block"
-                          href={v.officialUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => void post(`/runs/${runId}/jod/cases/${caseId}/handoff-opened`).then(() => res.reload()).catch(() => undefined)}
-                        >
-                          {t('jod.goOfficial')} <Icon name="external" size={18} />
-                          <span className="sr-only">{t('common.newTab')}</span>
-                        </a>
-                        <p className="small muted">{c.handoffOpenedAt ? t('jod.handoffOpened') : t('jod.handoffHint')}</p>
-                      </>
-                    )}
-                    {c.status === 'DRAFT_APPROVED' && (
-                      <button type="button" className="btn btn-secondary btn-block" disabled={busy !== null} onClick={() => act('submit', 'demo-submission', { draftVersion: d.version })}>
-                        {t('jod.simSubmit')}
-                      </button>
-                    )}
-                    {c.status === 'DEMO_SUBMITTED' && c.submission && (
-                      <div className="stack-sm">
-                        <Notice tone="info" title={t('jod.submittedTitle')}>
-                          <p className="small">{t('jod.submittedBody', { ack: c.submission.ack })}</p>
-                        </Notice>
-                        <p className="small">
-                          {t('jod.demoCodeShown')} <strong className="num">{c.submission.demoCode.split('').join(' ')}</strong>
-                        </p>
-                        <div className="field">
-                          <label htmlFor="democode">{t('jod.demoCodeLabel')}</label>
-                          <input id="democode" className="input num" inputMode="numeric" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} aria-describedby="democode-hint" />
-                          <span id="democode-hint" className="hint">
-                            {t('jod.demoCodeHint')}
-                          </span>
-                        </div>
-                        <button type="button" className="chip-btn" onClick={() => setCode(c.submission!.demoCode)}>
-                          {t('jod.useDemoCode')}
-                        </button>
-                        <button type="button" className="btn btn-primary btn-block" disabled={busy !== null || code.length !== 6} onClick={() => act('verify', 'demo-verification', { demoCode: code })}>
-                          {t('jod.simVerify')}
-                        </button>
-                      </div>
-                    )}
-                    {c.status === 'DEMO_VERIFIED' && (
-                      <Notice tone="ok" title={t('jod.verifiedTitle')}>
-                        <p className="small">{t('jod.verifiedBody')}</p>
-                      </Notice>
-                    )}
-                  </div>
-                  <hr className="divider" />
-                  <dl className="kv small">
-                    <dt>{t('jod.st.handoff')}</dt>
-                    <dd>{c.handoffOpenedAt ? t('jod.st.opened') : t('jod.st.notYet')}</dd>
-                    <dt>{t('jod.st.submission')}</dt>
-                    <dd>{c.submission ? t('jod.st.demoRecorded') : t('jod.st.notYet')}</dd>
-                    <dt>{t('jod.st.verification')}</dt>
-                    <dd>{c.verification ? t('jod.st.demoVerified') : t('jod.st.notYet')}</dd>
-                    <dt>{t('jod.st.realStatus')}</dt>
-                    <dd>{t('jod.st.checkPortal')}</dd>
-                  </dl>
-                  <button type="button" className="btn btn-quiet btn-sm" onClick={() => window.print()}>
-                    {t('jod.print')}
-                  </button>
-                  <Link className="btn btn-quiet btn-sm" to={`/jod/review/${c.id}?run=${runId}`}>
-                    {t('jod.backToReview')}
-                  </Link>
-                </section>
-              </aside>
+                  <p className="small">{t('jod.doneRefund')}</p>
+                </div>
+              </section>
+            )}
+
+            <section className="panel stack" aria-labelledby="fs-h">
+              <div className="panel-title">
+                <h2 id="fs-h">{t('jod.filingSummary')}</h2>
+                <Badge tone="info" icon="doc">
+                  {t('jod.demoSummary')}
+                </Badge>
+              </div>
+              <dl className="kv">
+                <dt>{t('jod.formLabel')}</dt>
+                <dd>{d.form}</dd>
+              </dl>
+              <table className="data">
+                <caption className="sr-only">{t('jod.filingSummary')}</caption>
+                <tbody>
+                  <SumRow label={t('jod.statementGross')} paise={d.statementGrossPaise} />
+                  {d.incentivePaise > 0 && <SumRow label={t('jod.plusIncentive')} paise={d.incentivePaise} />}
+                  <SumRow label={t('jod.grossToDeclare')} paise={d.grossPaise} strong />
+                  <SumRow label={t('jod.presumptive')} paise={d.presumptiveIncomePaise} />
+                  <SumRow label={t('jod.illustrativeTax')} paise={d.illustrativeTaxPaise} />
+                  <SumRow label={t('jod.tdsOnStatements')} paise={d.statementTdsPaise} />
+                  <SumRow label={t('jod.matchedLabel')} paise={d.matchedCreditsPaise} />
+                  {d.unmatchedCreditsPaise > 0 && <SumRow label={t('jod.awaitingDeductorExcluded')} paise={d.unmatchedCreditsPaise} />}
+                  <SumRow label={t('jod.estimate')} paise={d.estimatedRefundPaise} strong />
+                </tbody>
+              </table>
+              <p className="small">{d.unmatchedCreditsPaise > 0 ? t('jod.estimateMismatch', { matched: inr(d.matchedCreditsPaise), unmatched: inr(d.unmatchedCreditsPaise) }) : t('jod.estimateNote')}</p>
+              {c.followUps.length > 0 && (
+                <div className="stack-sm">
+                  <h3 className="small muted">{t('jod.tasks')}</h3>
+                  {c.followUps.map((f) => (
+                    <div key={f.id} className="spread small">
+                      <span>{t('jod.taskDeductor', { amount: inr(f.amountPaise), payer: PAYER[f.payer] })}</span>
+                      <Badge tone={f.status === 'OPEN' ? 'warn' : 'info'}>{t(`jod.task.${f.status}` as Key)}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="small muted">
+                {t('jod.versions', { rule: d.ruleVersion, draft: d.version, caseV: d.caseVersion })} · {t('jod.sourceRows', { n: d.sourceRowIds.length })}
+              </p>
+            </section>
+
+            {c.status !== 'DEMO_VERIFIED' && (
+              <section className="panel stack-sm demo-portal" aria-labelledby="portal-h">
+                <div className="panel-title">
+                  <h2 id="portal-h">{t('jod.handoffTitle')}</h2>
+                  <Badge tone="warn">{t('jod.demoPortal')}</Badge>
+                </div>
+                <InlineError error={err} />
+                {c.status === 'DRAFT_READY' && (
+                  <>
+                    <p className="small">{t('jod.approveHint')}</p>
+                    <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} onClick={() => approve(d.version)}>
+                      {t('jod.approve')}
+                    </button>
+                  </>
+                )}
+                {(c.status === 'DRAFT_APPROVED' || c.status === 'DEMO_SUBMITTED') && (
+                  <>
+                    <p className="small">{t('jod.handoffBody')}</p>
+                    <a
+                      className="btn btn-secondary btn-block"
+                      href={v.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void post(`/runs/${runId}/jod/cases/${caseId}/handoff-opened`).then(() => res.reload()).catch(() => undefined)}
+                    >
+                      {t('jod.goOfficial')} <Icon name="external" size={18} />
+                      <span className="sr-only">{t('common.newTab')}</span>
+                    </a>
+                    <p className="small muted">{c.handoffOpenedAt ? t('jod.handoffOpened') : t('jod.handoffHint')}</p>
+                    <div className="field">
+                      <label htmlFor="democode">{t('jod.demoCodeLabel')}</label>
+                      <input id="democode" className="input num" readOnly value={c.submission?.demoCode ?? t('jod.demoCodeAfterSubmit')} aria-describedby="democode-hint" />
+                      <span id="democode-hint" className="hint">
+                        {t('jod.demoCodeHint')}
+                      </span>
+                    </div>
+                    <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} onClick={() => submitAndVerify(d.version)}>
+                      {busy === 'submit' && <span className="spinner" aria-hidden="true" />}
+                      {t('jod.submitVerify')}
+                    </button>
+                  </>
+                )}
+              </section>
+            )}
+
+            <dl className="kv small panel panel-tight" aria-live="polite">
+              <dt>{t('jod.st.handoff')}</dt>
+              <dd>{c.handoffOpenedAt ? t('jod.st.opened') : t('jod.st.notYet')}</dd>
+              <dt>{t('jod.st.submission')}</dt>
+              <dd>{c.submission ? t('jod.st.demoRecordedAck', { ack: c.submission.ack }) : t('jod.st.notYet')}</dd>
+              <dt>{t('jod.st.verification')}</dt>
+              <dd>{c.verification ? t('jod.st.demoVerified') : t('jod.st.notYet')}</dd>
+              <dt>{t('jod.st.realStatus')}</dt>
+              <dd>{t('jod.st.checkPortal')}</dd>
+            </dl>
+            <div className="row no-print">
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => window.print()}>
+                {t('jod.print')}
+              </button>
+              <Link className="btn btn-quiet btn-sm" to={`/jod/review/${c.id}?run=${runId}`}>
+                {t('jod.backToReview')}
+              </Link>
             </div>
           </>
         )}

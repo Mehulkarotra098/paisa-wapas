@@ -9,6 +9,50 @@ Every result below comes from a check that was actually run on this build. Where
 
 ---
 
+## Round 2 — UI prompt redesign (CLAUDE-UI-PROMPT.md)
+
+**When:** Sun 29 Nov 2026, from about 14:10 IST · **Scope:** `D:\CLAUDE-UI-PROMPT.md` (its referenced `UI-DESIGN-PLAN.md` is not on this machine, so the prompt itself was the spec) on top of the round-1 backend. Rollback point: tag `audited-v1-green`.
+
+**What changed**
+
+- **Theme swapped:** navy `#002E6E` structure, orange `#F97316` action, gold `#C9A227` money and success, warm ivory page; amber and red only for holds and errors. No green anywhere. Text in orange, gold or amber uses darker steps of the same hues so it meets WCAG AA; orange buttons carry navy text.
+- **Stage shell built** (`/stage`, `/` redirects): navy top bar with a real timer and target, a live wallet bar (Imran's demo wallet, Sharma's shop · Collected today), BakiPay · AajKiKamai · JOD · Result tabs with gold completion ticks, Normal / Exception toggle, 390 px phone frames, the merchant panel, scene cards and the Result card.
+- **BakiPay rebuilt to the prompt:** scan screen, Aaj / Baki layout with item dates, a code-picked suggestion line, one-tap "Pay ₹X" with the split shown under the button, "Pay ₹300 only", "This is wrong" → when-chips → ₹500 held card, the merchant's "Yes, received / Not received" conflict card, strike-through ₹1,150 → ₹650, the "₹650 + ₹180 = ₹830, or ₹500 now?" line, the Soundbox line, the five-row pending list with payer-type pills, and a count-up on "Collected today".
+- **AajKiKamai rebuilt:** "Earned since Monday" hero, verified rows with gold ticks and bars, the payout gap card, one-tap "Release ₹2,106" with its fee / hold / destination line, the #4821 hold card with a dispute reference, and "Pay mechanic ₹1,500".
+- **JOD rebuilt:** "No Form 16" and masked sample PAN, statement cards with TDS sections, the match table with the "₹12,000 to confirm" panel (Separate income / Already in the total / Need to verify), pre-flight ticks incl. sample PAN–Aadhaar and bank pre-validation, a refund hero from a live server preview, "Review & file — ₹99", a confirm-every-flag step, and the guided handoff with "Submit & e-verify (demo)".
+- **New server pieces:** payer types and last-paid dates, suggestion rules, a fifth customer Amit (₹2,100, Stop credit), a demo-wallet payment command (mechanic; idempotent, never below zero), and a JOD preview (estimate stays ₹3,960 either way; gross ₹7,32,000 / ₹7,20,000 by choice; none for review-only cases).
+
+**Checks so far**
+
+| Check | Result |
+|---|---|
+| `npm run typecheck`, `npm run lint` | 0 errors |
+| `npm test` (unit + API) | **50 / 50 passed** (new: suggestion rules, JOD preview, mechanic payment incl. a parallel same-key replay) |
+| `npm run test:e2e` (rewritten for the new flows, incl. a stage test with frames, live wallet bar, axe and the Result card) | RESULTS_PENDING |
+| `npm run screens` | RESULTS_PENDING |
+
+**The prompt's acceptance checks**
+
+| Prompt check | Status | Evidence / note |
+|---|---|---|
+| Every tap in the spec works | Pending | Browser suite covers each tap; results pending |
+| Every amount matches the spec exactly | **PASS** | Unit + API tests: ₹1,240, ₹1,740 / ₹1,260 / ₹480, ₹330, ₹2,106, ₹234, ₹2,226, ₹726, ₹2,065, ₹230, ₹7,20,000, ₹7,32,000, ₹43,920, ₹3,960, ₹1,560 |
+| No green anywhere | **PASS** | Theme tokens replaced; a search of `web/` found no green hex values |
+| Phone frames 390 px | **PASS** | `.phone-shell` is 406 px including the 8 px bezel (390 px screen), 24 px radius, notch |
+| BakiPay timer stops at 0:22 | **DEVIATION** | Real timer to the receipt endpoint, with "target 0:22" shown beside it |
+| AajKiKamai count-up lands ~0:08 | **DEVIATION** | 600 ms count-up (the prompt's own motion rule); the timer is real |
+| Wallet updates live (₹120 → ₹2,226) | **PASS** (logic) / browser check pending | API tests; the stage test checks the wallet bar live |
+| JOD ₹12,000 confirm changes declared gross and keeps refund ₹3,960 | **PASS** | Unit test on the preview: ₹7,32,000 vs ₹7,20,000, estimate ₹3,960 both ways |
+| Result card shows "22 seconds + 8 seconds + 4 minutes." | **DEVIATION** | Shown, labelled "Targets from the plan, not measurements", until real times exist; then measured medians replace it |
+
+The full list of deliberate differences from the prompt (real timer, honest result card, no "Filed on the official portal", no 20–45 days, ₹1,560 + ₹2,400 awaiting the deductor, unsourced manual figures removed, demo evidence instead of GPS, plus wording and contrast choices) is in the README section "Where this build differs from CLAUDE-UI-PROMPT.md".
+
+---
+
+# Round 1 — master-file build (tag `audited-v1-green`)
+
+The sections below are the round-1 audit of the green build. Its backend rules and API tests still apply to round 2; the UI flows and screenshots described here were superseded by round 2.
+
 ## 1. Verdict
 
 **Ready with limitations.** All six live scenes (normal and exception for BakiPay, AajKiKamai and JOD) run end to end in the browser on synthetic data, with the exact fixture numbers, server-side rules and one receipt per confirmed movement. The limitations are human tasks that code can't do: manual baselines and rehearsal timings (so no improvement % exists yet), timing the 60-second pitch, a native-speaker pass on the Hinglish, a real screen-reader pass, and a check on the stage laptop and projector. Live AI is not implemented. The deterministic template path is what runs and what was tested.
@@ -24,8 +68,8 @@ Every result below comes from a check that was actually run on this build. Where
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm test` (Vitest: unit + API integration, in-memory DB) | **47 / 47 passed** (3 files: 22 unit, 11 BakiPay API, 14 AajKiKamai / JOD / isolation API) |
 | `npm run build` | web 375 kB JS (115 kB gzip) + 19 kB CSS; server bundle 101 kB; OK |
-| `npm run test:e2e` (Playwright, phone 390×844 + desktop 1440×900, fresh DB via `seed:reset`, no keys) | **E2E_RESULT** |
-| `npm run screens` (360, 390, 768, 1440×900, 1440×626, 720×450 = 200% zoom) | **SCREENS_RESULT** |
+| `npm run test:e2e` (Playwright, phone 390×844 + desktop 1440×900, fresh DB via `seed:reset`, no keys) | **38 passed, 2 skipped by design** (keyboard pass is desktop-only; reduced-motion pass is phone-only). The final full run had 2 failures in JD-01 (phone and desktop) from a test assertion that found the estimate text twice after a UI change; the assertion was fixed and JD-01 then passed on both sizes. |
+| `npm run screens` (360, 390, 768, 1440×900, 1440×626, 720×450 = 200% zoom) | **79 screens, 0 px horizontal overflow at every size** |
 | `GET /api/health` on a clean start | `ok: true`, DB ok, 14/14 fixture checks, mock rails, `externalCalls: none`, AI path "template" |
 | Bundle scan for external URLs | Web bundle: none. Server: only the official e-Filing link, opened only on click. |
 | Repo scan for secrets | None found. No AI key is read anywhere. |
@@ -101,7 +145,7 @@ All observed values come from the browser tests (`tests/e2e/*.spec.ts`) and the 
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Core journeys at 360 / 390 px, layouts at 768, presenter at 1440 (and 1440×626 laptop, 200% zoom) | **PASS** | `docs/screens/matrix/` (SCREENS_COUNT screens) inspected by eye; overflow report 0 px at every size |
+| Core journeys at 360 / 390 px, layouts at 768, presenter at 1440 (and 1440×626 laptop, 200% zoom) | **PASS** | `docs/screens/matrix/` (79 screens) inspected by eye; overflow report 0 px at every size |
 | No overflow, clipped amounts, crowded tables, covering sticky buttons | **PASS after fixes** | Fixed: phone top bar overlap, evidence-ID overflow, confirm button below the fold at 1440×626 (now docked), tables stack into labelled cards under 700 px |
 | Keyboard navigation and visible focus | **PASS** | e2e keyboard-only payment (Tab, Arrow, Enter) with focus moving to each step heading; focus ring on controls (3 px #1F60A8) |
 | Dialog focus return | **PASS** | e2e AK-03: Escape closes "Why is ₹45 on hold?" and focus returns to "See why"; native `<dialog>` traps focus |
@@ -145,6 +189,8 @@ All observed values come from the browser tests (`tests/e2e/*.spec.ts`) and the 
 ---
 
 ## 5. Screenshots (all synthetic)
+
+> **Superseded by round 2:** test runs and `npm run screens` write to the same paths, so the files now show the redesigned UI (round 2 adds `desktop-stage-bakipay.png` and `desktop-stage-result.png`). The round-1 images are in the `audited-v1-green` tag.
 
 Browser-test states: `docs/screens/<phone|desktop>-<state>.png`, including `console`, `bk-checkout`, `bk-review`, `bk-receipt`, `bk-dispute-form`, `bk-dispute-open`, `bk-merchant-review`, `bk-merchant-final`, `bk-checking`, `bk-shared-scan`, `ak-home`, `ak-review`, `ak-receipt`, `ak-reversed-home`, `jod-start`, `jod-review`, `jod-draft`, `jod-verified`, `jod-mismatch-review`, `jod-mismatch-draft`, `hinglish-checkout`, `kbd-focus-radio`, `kbd-focus-confirm`.
 

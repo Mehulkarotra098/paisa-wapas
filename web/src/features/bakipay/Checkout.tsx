@@ -247,6 +247,7 @@ export function CheckoutPage() {
   const lastCorrection = co.corrections[co.corrections.length - 1];
   const rejected = co.lastDispute && co.lastDispute.status === 'REJECTED' ? co.lastDispute : null;
   const split = (amount: number) => ({ today: Math.min(amount, L.openCurrentPaise), old: Math.max(0, amount - L.openCurrentPaise) });
+  const lastConfirmed = co.payments.find((x) => x.status === 'CONFIRMED');
 
   return (
     <AppShell module="BakiPay" persona={t('baki.persona', { name: co.customer.name })}>
@@ -257,6 +258,11 @@ export function CheckoutPage() {
               {t('baki.title')}
             </PageHeading>
 
+            {lastConfirmed && lastConfirmed.receiptId && (
+              <p className="soundbox-line" role="status">
+                <Icon name="checkCircle" size={18} /> {t('baki.lastReceipt', { amount: inr(lastConfirmed.amountPaise), id: lastConfirmed.receiptId })}
+              </p>
+            )}
             <section className="panel stack" aria-labelledby="bal-h">
               <h2 id="bal-h" className="sr-only">
                 {t('baki.balanceHeading')}

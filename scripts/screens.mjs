@@ -67,25 +67,24 @@ for (const size of SIZES) {
   };
 
   await snap('console', '/demo');
-  await snap('bk-choose', `/bakipay/checkout/${ref('ramesh')}`, async () => {
-    await page.getByRole('radio', { name: /Pay today \+ old dues/ }).check();
-  });
+  await snap('bk-bill', `/bakipay/checkout/${ref('ramesh')}`);
   await snap('bk-review', `/bakipay/checkout/${ref('ramesh')}`, async () => {
-    await page.getByRole('radio', { name: /Pay today \+ old dues/ }).check();
+    await page.getByRole('button', { name: 'Pay another amount' }).click();
+    await page.getByLabel('Amount in rupees').fill('1240');
     await page.getByRole('button', { name: 'Review payment' }).click();
     await page.getByRole('heading', { name: 'Review payment' }).waitFor();
   });
   await snap('bk-receipt', `/bakipay/checkout/${ref('ramesh')}`, async () => {
-    await page.getByRole('radio', { name: /Pay today \+ old dues/ }).check();
-    await page.getByRole('button', { name: 'Review payment' }).click();
-    await page.getByRole('button', { name: /Confirm payment/ }).click();
-    await page.getByRole('heading', { name: 'Payment recorded' }).waitFor();
+    await page.getByRole('button', { name: 'Pay ₹1,240' }).click();
+    await page.getByRole('heading', { name: '₹1,240 received' }).waitFor();
   });
   await post(`/runs/${run('bakipay')}/bakipay/disputes`, { checkoutRef: ref('sunita'), amountPaise: 50000, claimedDate: 'Tue 24 Nov', note: 'Paid ₹500 cash at the counter' });
   await snap('bk-sunita-dispute', `/bakipay/checkout/${ref('sunita')}`);
   await snap('bk-merchant', `/bakipay/merchant?run=${run('bakipay')}`);
   await snap('ak-normal', `/aajkikamai?run=${run('ak-normal')}`);
   await snap('ak-review', `/aajkikamai?run=${run('ak-normal')}`, async () => {
+    await page.getByRole('button', { name: 'Release a different amount' }).click();
+    await page.getByRole('button', { name: /₹1,500 · bike repair/ }).click();
     await page.getByRole('button', { name: 'Review release' }).click();
     await page.getByRole('heading', { name: 'Review release' }).waitFor();
   });
@@ -108,6 +107,12 @@ for (const size of SIZES) {
   await snap('results', '/demo/results');
   await snap('roadmap', '/demo/roadmap');
   if (size.name === '1440x900') await snap('split', `/demo/split?run=${run('bakipay')}&ref=${ref('kavita')}`);
+  if (['768', '1440x900', '1440x626'].includes(size.name)) {
+    await snap('stage-bakipay', '/stage');
+    await snap('stage-ak', '/stage?tab=aajkikamai&case=exception');
+    await snap('stage-jod', '/stage?tab=jod');
+    await snap('stage-result', '/stage?tab=result');
+  }
   await ctx.close();
 }
 await browser.close();

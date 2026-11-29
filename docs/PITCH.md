@@ -11,10 +11,10 @@ This file keeps the deck, the spoken pitch and the live demo saying the same thi
 |---|---|---|---|
 | 1 | Title and track | Paisa Wapas · Team Akshar · Track 2, AI-Powered Financial Journeys | — |
 | 2 | Problem | Money people can prove is theirs gets stuck at three points on one street: udhaar at the shop, earned wages waiting for a payout, and TDS that only comes back through a filed return. Numbers you can say: "30.2% of households owed money to a local shop in CEDA's analysis of Sep–Dec 2022 survey data" and "NITI Aayog estimated 7.7 million gig workers in 2020–21, and projects 23.5 million by 2029–30." | CEDA (S05) and NITI Aayog 2022 (S06), with year and scope stated |
-| 3 | Solution walkthrough | The six live scenes from `/demo`: one normal and one exception per module (see the README runbook) | Built and tested (see `docs/AUDIT.md`) |
+| 3 | Solution walkthrough | The six live scenes on the stage at `/stage`: BakiPay · AajKiKamai · JOD tabs, each with a Normal / Exception toggle (see the README click paths). The `/demo` console holds setup, timers and test controls. | Built and tested (see `docs/AUDIT.md`) |
 | 4 | Tech stack | React 18 + TypeScript + Vite, Node 22 + Express, SQLite. **Code computes, templates explain, the person approves.** Mock UPI and payout rail, synthetic platform statements, synthetic AIS / 26AS, simulated submission and e-verification. No AI key is needed. Explanations are reviewed templates filled with amounts from code. | Built |
 | 5 | USP (as a hypothesis) | "We act on a record people already have, at the moment it matters: checkout, payout, filing. And we show what is still unresolved instead of hiding it." | Hypothesis to test against existing khata, earned-wage and filing tools |
-| 6 | Impact | The **results card** at `/demo/results`: real prototype timings and manual baselines on the same sample task and endpoint. Say the actual run count and medians. Where there's no manual baseline, say "baseline pending". | Measured live, or pending. Plan figures (22 s, ~8 s, ~4 min) are targets only. |
+| 6 | Impact | The **Result tab** on `/stage` (detail at `/demo/results`): real prototype timings and manual baselines on the same sample task and endpoint. Say the actual run count and medians. Where there's no manual baseline, say "baseline pending". Until all three are measured, the band shows "22 seconds + 8 seconds + 4 minutes." labelled as targets. | Measured live, or pending. Plan figures (22 s, ~8 s, ~4 min) are targets only. |
 | 7 | Business model | Hypotheses to test: optional merchant tools at ₹149/month, a platform-paid ₹2 per successful early settlement, ₹99 per guided return. Free to try for the shop and the rider in a pilot. Every partner is needed, none is secured. | Hypotheses (§13.1) |
 
 ## 60-second pitch (master §14.3, about 130 words, roughly 50–55 s at a calm pace)
@@ -30,6 +30,8 @@ Delivery has **not** been timed yet. Time it in rehearsal and add one measured n
 If the team keeps its tagline ("We don't lend you money. We return the money that is already yours."), say it as a brand line, not a feature claim. JOD's refund is an estimate the department decides.
 
 ## Stage lines (master §14.2)
+
+Run from `http://localhost:4173/stage`. Each line goes with the tab and case named in the README click paths.
 
 | Scene | Line |
 |---|---|

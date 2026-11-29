@@ -25,6 +25,8 @@ export interface SourceDoc {
   version: number;
   period: string;
   rows: TaxSourceRow[];
+  /** TDS section and rate as printed on the synthetic statement */
+  tdsNote?: string;
 }
 export type IncentiveChoice = 'SEPARATE' | 'INCLUDED' | 'UNSURE';
 export interface Profile {
@@ -109,6 +111,7 @@ const STATEMENTS: Record<Payer, { gross: number; tds: number }> = {
   rapido: { gross: 120000, tds: 1200 },
 };
 const AIS_GROSS: Record<Payer, number> = { swiggy: 360000, zomato: 240000, rapido: 132000 };
+const TDS_NOTE: Record<Payer, string> = { swiggy: '194-O · 0.1%', zomato: '194C · 1%', rapido: '194C · 1%' };
 export const RAPIDO_INCENTIVE_PAISE = rs(12000);
 
 function statementDoc(p: Payer): SourceDoc {
@@ -120,6 +123,7 @@ function statementDoc(p: Payer): SourceDoc {
     title: `${PAYER_NAME[p]} annual payout statement (synthetic)`,
     version: 1,
     period: 'FY 2025–26',
+    tdsNote: TDS_NOTE[p],
     rows: [
       { id: `demo-${p}-stmt-gross`, payer: p, payerRef: PAYER_REF[p], field: 'GROSS', amountPaise: rs(s.gross), location: 'Statement · row 1', excerpt: `Gross payouts Apr 2025 – Mar 2026: ₹${s.gross.toLocaleString('en-IN')}` },
       { id: `demo-${p}-stmt-tds`, payer: p, payerRef: PAYER_REF[p], field: 'TDS', amountPaise: rs(s.tds), location: 'Statement · row 4', excerpt: `Tax deducted at source: ₹${s.tds.toLocaleString('en-IN')}` },
@@ -374,4 +378,26 @@ export function buildDraft(s: JodState, c: TaxCase, version: number, at: string)
 /** Any material change bumps the case version, which invalidates an earlier draft approval. */
 export function bumpCase(c: TaxCase) {
   c.version += 1;
+}
+
+/** Live preview for the review screen: code computes it, nothing is approved. No preview for review-only cases or missing records. */
+export function preview(s: JodState, c: TaxCase) {
+  const r = reconcile(s, c);
+  if (!c.imported || r.profileIssues.length || r.missing.length) return null;
+  const gross =
+    c.incentiveChoice === 'SEPARATE'
+      ? r.statementGrossPaise + r.incentiveCandidatePaise
+      : c.incentiveChoice === 'INCLUDED' || r.incentiveCandidatePaise === 0
+        ? r.statementGrossPaise
+        : null;
+  return {
+    form: 'ITR-4 · Section 44AD (demo)',
+    grossPaise: gross,
+    presumptivePaise: gross === null ? null : percentOfPaise(gross, PRESUMPTIVE_PCT_DIGITAL),
+    illustrativeTaxPaise: 0,
+    estimatedRefundPaise: Math.max(0, r.matchedCreditsPaise),
+    unmatchedCreditsPaise: r.unmatchedCreditsPaise,
+    grossIfSeparatePaise: r.statementGrossPaise + r.incentiveCandidatePaise,
+    grossIfIncludedPaise: r.statementGrossPaise,
+  };
 }
