@@ -6,6 +6,7 @@ import { safeStorage, useFocusHeading, useResource } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Notice, PageHeading, fmtDuration } from '../../components/ui';
 import type { Key } from '../../locales/en';
+import { PalettePicker } from '../../lib/theme';
 
 interface StageScene {
   scene: 'bakipay' | 'ak-normal' | 'ak-reversed' | 'jod-normal' | 'jod-mismatch';
@@ -284,6 +285,7 @@ export function ConsolePage() {
                   <span>{t('console.presentMode')}</span>
                 </label>
               </div>
+              <PalettePicker />
               <div aria-live="polite">{msg && <Notice tone="ok" title={msg} />}</div>
               <InlineError error={err} />
             </section>

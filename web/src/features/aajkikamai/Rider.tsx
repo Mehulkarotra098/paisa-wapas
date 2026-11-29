@@ -6,6 +6,7 @@ import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../li
 import { useI18n } from '../../lib/i18n';
 import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, SimulationNote, fmtDate, inr } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
+import { AILine } from '../../components/ailine';
 
 interface Earning {
   id: string;
@@ -501,9 +502,7 @@ export function RiderPage() {
                   ]}
                   after={
                     <>
-                      <p className="soundbox-line">
-                        <Icon name="checkCircle" size={18} /> {t('ak.releasedLine', { stays: inr(S.retainedForSettlementPaise) })}
-                      </p>
+                      <AILine runId={runId} decision="ak-release" aiRef={shown.id} version={`${S.underReviewPaise}-${dispute?.id ?? ''}`} />
                       <dl className="kv">
                         <dt>{t('ak.stillAvailable')}</dt>
                         <dd>

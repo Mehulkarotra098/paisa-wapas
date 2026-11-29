@@ -6,6 +6,7 @@ import { useI18n } from '../../lib/i18n';
 import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtDate, fmtTime, inr } from '../../components/ui';
 import type { MerchantView, Payment } from './types';
 import type { Key } from '../../locales/en';
+import { AILine } from '../../components/ailine';
 import { spokenINR } from '../../../../shared/money';
 
 function playChime() {
@@ -220,6 +221,7 @@ export function MerchantPage() {
                   </div>
                   <p>{t('merchant.cashClaimBody', { amount: inr(d.amountPaise), date: d.claimedDate || t('merchant.noDate') })}</p>
                   {d.note && <p className="small muted">“{d.note}”</p>}
+                  <AILine runId={runId} decision="baki-dispute" aiRef={d.id} lang="hi-Latn" />
                   <dl className="kv">
                     <dt>{t('merchant.oldBefore')}</dt>
                     <dd>

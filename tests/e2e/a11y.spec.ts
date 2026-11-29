@@ -94,13 +94,19 @@ test.describe('Stage', () => {
     await expect(page.getByRole('navigation', { name: 'Demo scenes' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Imran's demo wallet\s*₹120/);
     await page.getByRole('button', { name: /Start timer/ }).click();
-    await expect(page.getByText(/Timing live · target 0:22/)).toBeVisible();
+    await expect(page.getByText(/Demo result — timing live · target 0:22/)).toBeVisible();
     const phone = page.frameLocator('iframe[title="Customer\'s phone (demo)"]');
     await phone.getByRole('button', { name: 'Simulate scan' }).click();
     await phone.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(phone.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Live balances' })).toContainText(/Collected today\s*₹1,240/);
-    await expect(page.getByText(/Stopped at the endpoint · target 0:22/)).toBeVisible();
+    await expect(page.getByText(/Demo result — timed live · target 0:22/)).toBeVisible();
+    // theme picker: all three palettes re-theme the stage and its frames without a reload
+    for (const v of ['A · Paytm True', 'B · Navy + Gold', 'C · Orange Fixed']) {
+      await page.getByRole('button', { name: v }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-palette', v[0].toLowerCase());
+      await expect(phone.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
+    }
     await shot(page, info, 'stage-bakipay');
     expect(await axe(page)).toEqual([]);
     await page.getByRole('button', { name: 'Result' }).click();

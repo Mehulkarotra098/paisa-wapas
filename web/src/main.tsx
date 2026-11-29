@@ -4,6 +4,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import '@fontsource-variable/inter';
 import './styles/app.css';
 import { I18nProvider, useI18n } from './lib/i18n';
+import { initPalette } from './lib/theme';
+
+initPalette();
 import { CheckoutPage } from './features/bakipay/Checkout';
 import { MerchantPage } from './features/bakipay/Merchant';
 import { RiderPage } from './features/aajkikamai/Rider';

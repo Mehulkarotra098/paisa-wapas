@@ -21,6 +21,7 @@ import {
   isEmbedded,
 } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
+import { AILine } from '../../components/ailine';
 import type { Checkout, Payment, Quote } from './types';
 import type { Key } from '../../locales/en';
 
@@ -259,7 +260,7 @@ export function CheckoutPage() {
             </PageHeading>
 
             {lastConfirmed && lastConfirmed.receiptId && (
-              <p className="soundbox-line" role="status">
+              <p className="proof-line" role="status">
                 <Icon name="checkCircle" size={18} /> {t('baki.lastReceipt', { amount: inr(lastConfirmed.amountPaise), id: lastConfirmed.receiptId })}
               </p>
             )}
@@ -356,23 +357,20 @@ export function CheckoutPage() {
             ) : (
               sug && (
                 <>
-                  <div className="ai-line">
-                    <span className="ai-avatar" aria-hidden="true">
-                      <Icon name="info" size={16} />
-                    </span>
-                    <div className="stack-sm" style={{ gap: 4 }}>
-                      <p>
-                        {t(`baki.sug.${sug.reasonCode}` as Key, {
-                          name: co.customer.name,
-                          amount: inr(sug.amountPaise),
-                          total: inr(L.totalPaise),
-                          old: inr(L.openOldPaise),
-                          today: inr(L.openCurrentPaise),
-                        })}
-                      </p>
-                      <span className="hint">{t('baki.sugTag')}</span>
-                    </div>
-                  </div>
+                  <AILine
+                    runId={co.runId}
+                    decision="baki-suggest"
+                    aiRef={co.checkoutRef}
+                    version={`${L.ledgerVersion}-${co.dispute?.id ?? ''}-${sug.amountPaise}`}
+                    lang="hi-Latn"
+                    gloss={t(`baki.sug.${sug.reasonCode}` as Key, {
+                      name: co.customer.name,
+                      amount: inr(sug.amountPaise),
+                      total: inr(L.totalPaise),
+                      old: inr(L.openOldPaise),
+                      today: inr(L.openCurrentPaise),
+                    })}
+                  />
 
                   <div className="action-bar sticky-mobile">
                     <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} aria-busy={busy === 'suggested'} onClick={() => payNow('suggested', sug.choice, sug.choice === 'PARTIAL' ? sug.amountPaise : undefined)}>

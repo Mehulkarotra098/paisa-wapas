@@ -5,6 +5,7 @@ import { safeStorage, useFocusHeading, useResource, useRunStream } from '../../l
 import { useI18n } from '../../lib/i18n';
 import { Badge, BrandMark, Icon, InlineError, LangSwitch, Loading, Money, fmtDuration, inr } from '../../components/ui';
 import type { Key } from '../../locales/en';
+import { PalettePicker } from '../../lib/theme';
 
 type Tab = 'bakipay' | 'aajkikamai' | 'jod' | 'result';
 type SceneKey = 'bakipay' | 'ak-normal' | 'ak-reversed' | 'jod-normal' | 'jod-mismatch';
@@ -136,6 +137,7 @@ export function StagePage() {
       <a href="#stage-main" className="skip-link">
         {t('common.skip')}
       </a>
+      <PalettePicker />
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/demo" className="brand">

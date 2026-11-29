@@ -5,6 +5,7 @@ import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type Tone } from '../../components/ui';
 import type { Key } from '../../locales/en';
+import { AILine } from '../../components/ailine';
 
 type Payer = 'swiggy' | 'zomato' | 'rapido';
 interface Row {
@@ -456,7 +457,8 @@ export function JodReviewPage() {
               {rapido && (incOpen || !incResolved) && (
                 <div id="inc-panel" className="hold-card" style={{ background: incResolved ? 'var(--gold-tint)' : undefined, borderColor: incResolved ? 'var(--gold)' : undefined, color: incResolved ? 'var(--text)' : undefined }}>
                   <strong>{t('jod.incTitle', { amount: inr(R.incentiveCandidatePaise) })}</strong>
-                  <p>{t('jod.incExplain')}</p>
+                  <AILine runId={runId} decision="jod-match" aiRef="incentive" version={String(c.version)} />
+                  <p className="small">{t('jod.incExplain')}</p>
                   <div className="row" style={{ gap: 8 }} role="group" aria-label={t('jod.incLegend')}>
                     {(['SEPARATE', 'INCLUDED'] as const).map((o) => (
                       <button key={o} type="button" className={`btn btn-sm ${incChoice === o ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={incChoice === o} disabled={busy !== null} onClick={() => (setIncOpen(true), void confirm('incentive', o))}>
@@ -511,6 +513,7 @@ export function JodReviewPage() {
                   <Badge tone="ok">{t('jod.sampleOk')}</Badge>
                 </li>
               </ul>
+              {R.missing.length === 0 && <AILine runId={runId} decision="jod-preflight" version={String(c.version)} />}
               {R.missing.includes('26as') && (
                 <div className="row">
                   <button type="button" className="btn btn-secondary btn-sm" disabled={busy !== null} onClick={() => confirm('add26as', true)}>

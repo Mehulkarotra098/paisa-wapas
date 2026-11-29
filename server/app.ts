@@ -5,7 +5,8 @@ import { openDb, type Db } from './db.js';
 import { AppError, errorBody } from './errors.js';
 import { Hub, anyGrant, csrfGuard, sessionMiddleware, saveSession } from './infra.js';
 import { MockRail } from './adapters/provider.js';
-import { aiMode } from './adapters/explain.js';
+import { createLineWriter, type Transport } from './adapters/llm.js';
+import * as ai from './services/ai.js';
 import type { Ctx, SceneKey } from './context.js';
 import * as demo from './services/demo.js';
 import * as baki from './services/bakipay.js';
@@ -17,6 +18,8 @@ export interface AppOptions {
   dbPath: string;
   latencyMs?: number;
   webDist?: string;
+  /** live model lines; off unless enabled (then 3 s timeout + canned fallback) */
+  ai?: { enabled: boolean; model?: string; transport?: Transport; log?: (m: string) => void };
 }
 
 type Handler = (req: Request, res: Response) => unknown;
@@ -34,6 +37,7 @@ export function createApp(opts: AppOptions) {
   const hub = new Hub();
   const rail = new MockRail(db, opts.latencyMs ?? 0);
   const ctx: Ctx = { db, hub, rail };
+  const writer = createLineWriter({ enabled: opts.ai?.enabled ?? false, model: opts.ai?.model, transport: opts.ai?.transport, log: opts.ai?.log });
   const fixtureCheck = validateFixtures();
   if (!fixtureCheck.ok) console.error('[paisa-wapas] fixture validation failed:', fixtureCheck.problems);
 
@@ -71,7 +75,7 @@ export function createApp(opts: AppOptions) {
         db: dbOk ? 'ok' : 'error',
         moneyRails: 'mock (local, no network)',
         taxRecords: 'synthetic samples (local)',
-        ai: aiMode(),
+        ai: writer.mode(),
         fixtures: fixtureCheck,
         externalCalls: 'none',
         node: process.version,
@@ -150,6 +154,9 @@ export function createApp(opts: AppOptions) {
     }
   });
   api.get('/runs/:runId/receipts/:receiptId', wrap((req) => baki.getReceipt(ctx, req.session, req.params.runId, req.params.receiptId)));
+
+  /* ---- AI lines (words only; amounts come from code) ---- */
+  api.post('/runs/:runId/ai/line', wrap((req) => ai.aiLine(ctx, writer, req.session, req.params.runId, req.body ?? {})));
 
   /* ---- BakiPay ---- */
   api.get('/checkouts/:ref', wrap((req) => baki.getCheckout(ctx, req.session, req.params.ref)));
