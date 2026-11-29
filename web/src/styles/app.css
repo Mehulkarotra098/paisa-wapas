@@ -1750,7 +1750,6 @@ s.money {
   border-style: dashed;
   border-color: var(--warn-line);
 }
-<<<<<<< HEAD
 
 /* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
    content instead of docking, so it never covers the key amount */
@@ -1877,7 +1876,6 @@ s.money {
   background: #fff;
   color: var(--navy);
 }
-=======
 
 /* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
    content instead of docking, so it never covers the key amount */
@@ -1915,4 +1913,3 @@ s.money {
   color: var(--gold);
   flex-shrink: 0;
 }
->>>>>>> raksha
