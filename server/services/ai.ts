@@ -13,9 +13,9 @@ const inr = formatINR;
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
 /** Builds the prompt (master §10.3), the allowed amounts and the canned line (§10.5) from code-computed numbers only. */
-function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decision, ref: string): LineRequest | null {
+async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decision, ref: string): Promise<LineRequest | null> {
   if (decision === 'baki-suggest' || decision === 'baki-dispute') {
-    const doc = readState<BakiState>(ctx.db, runId, 'bakipay').doc;
+    const doc = (await readState<BakiState>(ctx.db, runId, 'bakipay')).doc;
     if (decision === 'baki-suggest') {
       const co = doc.checkouts[ref];
       if (!co) throw new AppError('NOT_FOUND', 404, 'Checkout not found.');
@@ -71,7 +71,7 @@ function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decision, r
 
   if (!hasGrant(s, runId, 'rider:imran')) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
   if (decision === 'ak-release') {
-    const doc = readState<AkState>(ctx.db, runId, 'aajkikamai').doc;
+    const doc = (await readState<AkState>(ctx.db, runId, 'aajkikamai')).doc;
     const confirmed = Object.values(doc.releases).filter((r) => r.status === 'CONFIRMED');
     const rel = confirmed.find((r) => r.id === ref) ?? confirmed[confirmed.length - 1];
     if (!rel) return null;
@@ -94,7 +94,7 @@ function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decision, r
     };
   }
 
-  const doc = readState<JodState>(ctx.db, runId, 'jod').doc;
+  const doc = (await readState<JodState>(ctx.db, runId, 'jod')).doc;
   const c = doc.taxCase;
   if (!c) return null;
   if (decision === 'jod-preflight') {
@@ -142,11 +142,11 @@ function findingPrompt(finding: string) {
 }
 
 export async function aiLine(ctx: Ctx, writer: LineWriter, s: Session, runId: string, body: { decision?: unknown; ref?: unknown }) {
-  activeRun(ctx.db, runId);
+  await activeRun(ctx.db, runId);
   const decision = body.decision as Decision;
   if (!DECISIONS.includes(decision)) throw new AppError('BAD_REQUEST', 400, 'Unknown AI decision.');
   const ref = typeof body.ref === 'string' ? body.ref.slice(0, 64) : '';
-  const req = buildRequest(ctx, s, runId, decision, ref);
+  const req = await buildRequest(ctx, s, runId, decision, ref);
   if (!req) return { decision, line: null, path: 'none' as const };
   const res = await writer.write(req);
   return { decision, ...res, mode: writer.mode().path };

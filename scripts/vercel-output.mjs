@@ -19,11 +19,13 @@ await build({
   format: 'cjs',
   target: 'node22',
   outfile: `${fn}/index.js`,
+  // pg can use an optional native addon; we use the pure-JS driver
+  external: ['pg-native'],
   footer: { js: 'module.exports = module.exports.default || module.exports;' },
   logLevel: 'info',
 });
 writeFileSync(`${fn}/package.json`, JSON.stringify({ type: 'commonjs' }));
-writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.js', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 60 }, null, 2));
+writeFileSync(`${fn}/.vc-config.json`, JSON.stringify({ runtime: 'nodejs22.x', handler: 'index.js', launcherType: 'Nodejs', shouldAddHelpers: false, maxDuration: 60, regions: [process.env.PW_REGION || 'sin1'] }, null, 2));
 writeFileSync(
   `${out}/config.json`,
   JSON.stringify(

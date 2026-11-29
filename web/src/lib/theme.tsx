@@ -32,9 +32,22 @@ export function PalettePicker() {
     safeStorage().set(KEY, v);
   };
   const hosted = typeof location !== 'undefined' && /\.vercel\.app$/.test(location.hostname);
+  // on the public link, say whether runs are kept in the shared database or only in one server's temp file
+  const [durable, setDurable] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!hosted) return;
+    let alive = true;
+    fetch('/api/health', { credentials: 'same-origin' })
+      .then((r) => r.json())
+      .then((h: { storage?: string }) => alive && setDurable(Boolean(h.storage?.startsWith('Neon'))))
+      .catch(() => alive && setDurable(false));
+    return () => {
+      alive = false;
+    };
+  }, [hosted]);
   return (
     <div className="palette-bar" role="group" aria-label={t('theme.aria')}>
-      {hosted && <span className="palette-label">{t('theme.hosted')}</span>}
+      {hosted && durable !== null && <span className="palette-label">{t(durable ? 'theme.hostedLive' : 'theme.hosted')}</span>}
       <span className="palette-label">{t('theme.label')}</span>
       {(['a', 'b', 'c'] as const).map((v) => (
         <button key={v} type="button" aria-pressed={p === v} onClick={() => pick(v)}>

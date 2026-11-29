@@ -664,6 +664,7 @@ export const hi: Messages = {
   'ai.working.ak-release': 'Release samjha rahe hain…',
   'ai.working.jod-match': 'AIS match ho raha hai…',
   'ai.working.jod-preflight': 'Pre-flight check chal raha hai…',
+  'theme.hostedLive': 'Live online demo · synthetic data · mock payments, asli paisa nahi ·',
   'theme.hosted': 'Shared online preview · synthetic data · kuch der idle rehne par reset hota hai (scene gayab ho to Start the demo dobara dabayein) ·',
   'theme.aria': 'Theme picker',
   'theme.label': 'Theme picker (team ke liye, demo ka hissa nahi):',

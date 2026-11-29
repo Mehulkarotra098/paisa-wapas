@@ -18,8 +18,7 @@ const server = app.listen(port, host, () => {
 });
 const stop = () => {
   server.close();
-  close();
-  process.exit(0);
+  void close().finally(() => process.exit(0));
 };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

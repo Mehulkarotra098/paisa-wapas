@@ -98,7 +98,7 @@ describe('AajKiKamai API', () => {
     const final = await p.c.get<Any>(`/runs/${run}/aajkikamai`);
     expect(final.body.summary.releasedPaise).toBe(210600);
     expect(final.body.summary.availablePaise).toBe(0);
-    const receipts = t.ctx.db.prepare('SELECT COUNT(*) AS n FROM receipts WHERE run_id = ?').get(run) as { n: number };
+    const receipts = (await t.ctx.db.get('SELECT COUNT(*) AS n FROM receipts WHERE run_id = ?', run)) as { n: number };
     expect(receipts.n).toBe(2);
   });
 

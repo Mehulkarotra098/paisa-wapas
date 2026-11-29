@@ -23,10 +23,10 @@ function releaseView(r: Release) {
   return { ...r, simulation: true, destination: DESTINATION };
 }
 
-export function riderView(ctx: Ctx, s: Session, runId: string) {
-  const run = activeRun(ctx.db, runId);
+export async function riderView(ctx: Ctx, s: Session, runId: string) {
+  const run = await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
-  const { doc } = readState<AkState>(ctx.db, runId, M);
+  const { doc } = await readState<AkState>(ctx.db, runId, M);
   const sum = summary(doc);
   const reversed = doc.earnings.filter((e) => e.state === 'REVERSED');
   const releases = Object.values(doc.releases).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -56,13 +56,13 @@ export function riderView(ctx: Ctx, s: Session, runId: string) {
   };
 }
 
-export function createReleaseQuote(ctx: Ctx, s: Session, runId: string, body: { amountPaise?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function createReleaseQuote(ctx: Ctx, s: Session, runId: string, body: { amountPaise?: unknown }) {
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const amount = body.amountPaise;
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount)) throw new AppError('AMOUNT_INVALID', 422, 'Enter a whole rupee amount.');
-  return tx(ctx.db, () => {
-    const st = readState<AkState>(ctx.db, runId, M);
+  return await tx(ctx.db, async () => {
+    const st = await readState<AkState>(ctx.db, runId, M);
     const doc = st.doc;
     if (Object.values(doc.releases).some((r) => r.status === 'PROCESSING')) {
       throw new AppError('RELEASE_IN_PROGRESS', 409, 'A release is already being processed. Check its status first.', true);
@@ -89,8 +89,8 @@ export function createReleaseQuote(ctx: Ctx, s: Session, runId: string, body: { 
       expiresAt: new Date(now + RELEASE_QUOTE_TTL_MS).toISOString(),
     };
     doc.quotes[q.id] = q;
-    writeState(ctx.db, runId, M, st.version, doc);
-    logEvent(ctx.db, runId, RIDER, 'RELEASE_QUOTED', { quoteId: q.id, amountPaise: amount, windowVersion: q.windowVersion });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await logEvent(ctx.db, runId, RIDER, 'RELEASE_QUOTED', { quoteId: q.id, amountPaise: amount, windowVersion: q.windowVersion });
     return {
       quote: { ...q, earningIds: undefined, earningCount: q.earningIds.length },
       retainedAfterPaise: sum.remainingVerifiedPaise - amount - (sum.availablePaise - amount),
@@ -101,17 +101,17 @@ export function createReleaseQuote(ctx: Ctx, s: Session, runId: string, body: { 
 }
 
 export async function confirmRelease(ctx: Ctx, s: Session, runId: string, body: Record<string, unknown>) {
-  activeRun(ctx.db, runId);
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const { quoteId, windowVersion, idempotencyKey, confirmation } = body;
   if (typeof quoteId !== 'string' || typeof windowVersion !== 'number' || !validKey(idempotencyKey) || confirmation !== 'approve') {
     throw new AppError('BAD_REQUEST', 400, 'Review the release and confirm again.');
   }
   const payload = { quoteId, windowVersion, confirmation };
-  const created = tx(ctx.db, () => {
-    const replay = findCommand(ctx.db, runId, 'ak.release', idempotencyKey, payload);
+  const created = await tx(ctx.db, async () => {
+    const replay = await findCommand(ctx.db, runId, 'ak.release', idempotencyKey, payload);
     if (replay) return { id: replay, replayed: true };
-    const st = readState<AkState>(ctx.db, runId, M);
+    const st = await readState<AkState>(ctx.db, runId, M);
     const doc = st.doc;
     const q = doc.quotes[quoteId];
     if (!q) throw new AppError('QUOTE_NOT_FOUND', 404, 'Review the release again.');
@@ -132,23 +132,23 @@ export async function confirmRelease(ctx: Ctx, s: Session, runId: string, body: 
     };
     q.status = 'USED';
     doc.releases[r.id] = r;
-    writeState(ctx.db, runId, M, st.version, doc);
-    saveCommand(ctx.db, runId, 'ak.release', idempotencyKey, RIDER, payload, r.id);
-    logEvent(ctx.db, runId, RIDER, 'RELEASE_APPROVED_AND_RESERVED', { releaseId: r.id, amountPaise: r.amountPaise });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await saveCommand(ctx.db, runId, 'ak.release', idempotencyKey, RIDER, payload, r.id);
+    await logEvent(ctx.db, runId, RIDER, 'RELEASE_APPROVED_AND_RESERVED', { releaseId: r.id, amountPaise: r.amountPaise });
     return { id: r.id, replayed: false };
   });
   ctx.hub.notify(runId, M);
   if (!created.replayed) await processRelease(ctx, runId, created.id);
-  return { replayed: created.replayed, release: current(ctx, runId, created.id) };
+  return { replayed: created.replayed, release: await current(ctx, runId, created.id) };
 }
 
-function current(ctx: Ctx, runId: string, id: string) {
-  const doc = readState<AkState>(ctx.db, runId, M).doc;
+async function current(ctx: Ctx, runId: string, id: string) {
+  const doc = (await readState<AkState>(ctx.db, runId, M)).doc;
   return releaseView(doc.releases[id]);
 }
 
 async function processRelease(ctx: Ctx, runId: string, id: string) {
-  const r = readState<AkState>(ctx.db, runId, M).doc.releases[id];
+  const r = (await readState<AkState>(ctx.db, runId, M)).doc.releases[id];
   if (r.status !== 'PROCESSING' || !r.providerRef) return;
   let outcome: string;
   let amount = r.amountPaise;
@@ -159,26 +159,26 @@ async function processRelease(ctx: Ctx, runId: string, id: string) {
   } catch {
     outcome = 'TIMEOUT';
   }
-  applyRailResult(ctx, runId, id, outcome, amount);
+  await applyRailResult(ctx, runId, id, outcome, amount);
 }
 
-function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: string, amount: number) {
+async function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: string, amount: number) {
   if (outcome !== 'SUCCESS' && outcome !== 'FAILED') {
-    tx(ctx.db, () => logEvent(ctx.db, runId, 'mock-payout', outcome === 'PENDING' ? 'PROVIDER_PENDING' : 'PROVIDER_TIMEOUT', { releaseId: id }));
+    await tx(ctx.db, async () => await logEvent(ctx.db, runId, 'mock-payout', outcome === 'PENDING' ? 'PROVIDER_PENDING' : 'PROVIDER_TIMEOUT', { releaseId: id }));
     ctx.hub.notify(runId, M);
     return;
   }
-  tx(ctx.db, () => {
-    const st = readState<AkState>(ctx.db, runId, M);
+  await tx(ctx.db, async () => {
+    const st = await readState<AkState>(ctx.db, runId, M);
     const doc = st.doc;
     const r = doc.releases[id];
     if (r.status !== 'PROCESSING' || !r.providerRef) return;
-    if (!claimProviderEvent(ctx.db, runId, r.providerRef, outcome)) return;
+    if (!await claimProviderEvent(ctx.db, runId, r.providerRef, outcome)) return;
     if (outcome === 'FAILED' || amount !== r.amountPaise) {
       r.status = 'FAILED';
       r.failureCode = outcome === 'FAILED' ? 'PROVIDER_DECLINED' : 'AMOUNT_MISMATCH';
-      writeState(ctx.db, runId, M, st.version, doc);
-      logEvent(ctx.db, runId, 'mock-payout', 'RELEASE_FAILED_RESERVATION_RELEASED', { releaseId: id });
+      await writeState(ctx.db, runId, M, st.version, doc);
+      await logEvent(ctx.db, runId, 'mock-payout', 'RELEASE_FAILED_RESERVATION_RELEASED', { releaseId: id });
       return;
     }
     doc.rider.balancePaise += r.amountPaise;
@@ -199,8 +199,8 @@ function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: string, a
         note: 'Earnings changed while a release was processing. Receipt kept; no automatic debit.',
       });
     }
-    writeState(ctx.db, runId, M, st.version, doc);
-    insertReceipt(ctx.db, runId, r.receiptId, M, r.id, r.amountPaise, {
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await insertReceipt(ctx.db, runId, r.receiptId, M, r.id, r.amountPaise, {
       receiptId: r.receiptId,
       rider: doc.rider.name,
       amountPaise: r.amountPaise,
@@ -214,31 +214,31 @@ function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: string, a
       confirmedAt: r.confirmedAt,
       simulation: true,
     });
-    logEvent(ctx.db, runId, 'mock-payout', 'RELEASE_CONFIRMED', { releaseId: id, receiptId: r.receiptId, amountPaise: r.amountPaise });
-    stampEndpoint(ctx.db, runId, doc.variant === 'normal' ? 'ak-normal' : 'ak-reversed');
+    await logEvent(ctx.db, runId, 'mock-payout', 'RELEASE_CONFIRMED', { releaseId: id, receiptId: r.receiptId, amountPaise: r.amountPaise });
+    await stampEndpoint(ctx.db, runId, doc.variant === 'normal' ? 'ak-normal' : 'ak-reversed');
   });
   ctx.hub.notify(runId, M);
 }
 
 export async function getRelease(ctx: Ctx, s: Session, runId: string, id: string) {
-  activeRun(ctx.db, runId);
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
-  const r = readState<AkState>(ctx.db, runId, M).doc.releases[id];
+  const r = (await readState<AkState>(ctx.db, runId, M)).doc.releases[id];
   if (!r) throw new AppError('NOT_FOUND', 404, 'Release not found.');
   if (r.status === 'PROCESSING' && r.providerRef) {
     const res = await ctx.rail.query(runId, r.providerRef);
     if (!res) await processRelease(ctx, runId, id);
-    else applyRailResult(ctx, runId, id, res.outcome, res.amountPaise);
+    else await applyRailResult(ctx, runId, id, res.outcome, res.amountPaise);
   }
-  return { release: current(ctx, runId, id) };
+  return { release: await current(ctx, runId, id) };
 }
 
-export function createRiderDispute(ctx: Ctx, s: Session, runId: string, body: { earningId?: unknown; consent?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function createRiderDispute(ctx: Ctx, s: Session, runId: string, body: { earningId?: unknown; consent?: unknown }) {
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   if (body.consent !== true) throw new AppError('CONSENT_REQUIRED', 422, 'Tick the box to share the order evidence with the platform.');
-  const out = tx(ctx.db, () => {
-    const st = readState<AkState>(ctx.db, runId, M);
+  const out = await tx(ctx.db, async () => {
+    const st = await readState<AkState>(ctx.db, runId, M);
     const doc = st.doc;
     const e = doc.earnings.find((x) => x.id === body.earningId);
     if (!e || e.state !== 'REVERSED') throw new AppError('NOT_DISPUTABLE', 422, 'Only a reversed earning can be disputed.');
@@ -253,8 +253,8 @@ export function createRiderDispute(ctx: Ctx, s: Session, runId: string, body: { 
       createdAt: nowIso(),
     };
     doc.disputes.push(d);
-    writeState(ctx.db, runId, M, st.version, doc);
-    logEvent(ctx.db, runId, RIDER, 'REVERSAL_DISPUTE_SUBMITTED', { disputeId: d.id, earningId: e.id });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await logEvent(ctx.db, runId, RIDER, 'REVERSAL_DISPUTE_SUBMITTED', { disputeId: d.id, earningId: e.id });
     return d;
   });
   ctx.hub.notify(runId, M);
@@ -262,12 +262,12 @@ export function createRiderDispute(ctx: Ctx, s: Session, runId: string, body: { 
 }
 
 /** Presenter control for AK-05: the platform reverses order #4821 after a release. */
-export function injectReversal(ctx: Ctx, runId: string) {
-  const out = tx(ctx.db, () => {
-    const st = readState<AkState>(ctx.db, runId, M);
+export async function injectReversal(ctx: Ctx, runId: string) {
+  const out = await tx(ctx.db, async () => {
+    const st = await readState<AkState>(ctx.db, runId, M);
     const res = applyReversal(st.doc, 'SW-4821', nowIso());
-    writeState(ctx.db, runId, M, st.version, st.doc);
-    logEvent(ctx.db, runId, 'mock-platform', 'EARNING_REVERSED', { earningId: 'SW-4821', ref: REVERSED_ORDER_REF, exception: res.exception?.id ?? null });
+    await writeState(ctx.db, runId, M, st.version, st.doc);
+    await logEvent(ctx.db, runId, 'mock-platform', 'EARNING_REVERSED', { earningId: 'SW-4821', ref: REVERSED_ORDER_REF, exception: res.exception?.id ?? null });
     return res;
   });
   ctx.hub.notify(runId, M);
@@ -275,18 +275,18 @@ export function injectReversal(ctx: Ctx, runId: string) {
 }
 
 /** Simulated payment from the rider's demo balance (the "pay the mechanic" beat). Idempotent, never below zero. */
-export function spend(ctx: Ctx, s: Session, runId: string, body: { amountPaise?: unknown; payee?: unknown; idempotencyKey?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function spend(ctx: Ctx, s: Session, runId: string, body: { amountPaise?: unknown; payee?: unknown; idempotencyKey?: unknown }) {
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const { amountPaise, payee, idempotencyKey } = body;
   if (payee !== 'mechanic' || typeof amountPaise !== 'number' || !Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise % 100 !== 0 || !validKey(idempotencyKey)) {
     throw new AppError('BAD_REQUEST', 400, 'Check the amount and try again.');
   }
   const payload = { amountPaise, payee };
-  const out = tx(ctx.db, () => {
-    const st = readState<AkState>(ctx.db, runId, M);
+  const out = await tx(ctx.db, async () => {
+    const st = await readState<AkState>(ctx.db, runId, M);
     const doc = st.doc;
-    const replay = findCommand(ctx.db, runId, 'ak.spend', idempotencyKey, payload);
+    const replay = await findCommand(ctx.db, runId, 'ak.spend', idempotencyKey, payload);
     if (replay) return { spend: doc.spends.find((x) => x.id === replay)!, replayed: true };
     if (amountPaise > doc.rider.balancePaise) throw new AppError('INSUFFICIENT_BALANCE', 422, 'Not enough in the demo wallet for this payment.');
     doc.seq.spend += 1;
@@ -300,10 +300,10 @@ export function spend(ctx: Ctx, s: Session, runId: string, body: { amountPaise?:
       balanceAfterPaise: doc.rider.balancePaise,
     };
     doc.spends.push(sp);
-    writeState(ctx.db, runId, M, st.version, doc);
-    saveCommand(ctx.db, runId, 'ak.spend', idempotencyKey, RIDER, payload, sp.id);
-    insertReceipt(ctx.db, runId, sp.receiptId, 'aajkikamai-spend', sp.id, amountPaise, { ...sp, payeeName: 'Mechanic (demo)', simulation: true });
-    logEvent(ctx.db, runId, RIDER, 'DEMO_WALLET_PAYMENT', { spendId: sp.id, amountPaise });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await saveCommand(ctx.db, runId, 'ak.spend', idempotencyKey, RIDER, payload, sp.id);
+    await insertReceipt(ctx.db, runId, sp.receiptId, 'aajkikamai-spend', sp.id, amountPaise, { ...sp, payeeName: 'Mechanic (demo)', simulation: true });
+    await logEvent(ctx.db, runId, RIDER, 'DEMO_WALLET_PAYMENT', { spendId: sp.id, amountPaise });
     return { spend: sp, replayed: false };
   });
   ctx.hub.notify(runId, M);

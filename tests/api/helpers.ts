@@ -10,7 +10,8 @@ export interface TestServer {
 }
 
 export async function startServer(): Promise<TestServer> {
-  const made = createApp({ dbPath: ':memory:', latencyMs: 0 });
+  // PW_TEST_DATABASE_URL runs the same API suite against Postgres (a test database, never the live one)
+  const made = createApp({ dbPath: ':memory:', databaseUrl: process.env.PW_TEST_DATABASE_URL || undefined, latencyMs: 0 });
   const server = made.app.listen(0, '127.0.0.1');
   await new Promise<void>((r) => server.once('listening', () => r()));
   const { port } = server.address() as AddressInfo;
@@ -20,8 +21,7 @@ export async function startServer(): Promise<TestServer> {
     ctx: made.ctx,
     close: () =>
       new Promise((r) => {
-        made.close();
-        server.close(() => r());
+        server.close(() => void made.close().then(() => r()));
         server.closeAllConnections?.();
       }),
   };

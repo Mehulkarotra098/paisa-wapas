@@ -28,8 +28,8 @@ import { assertPaise, rs } from '../../shared/money.js';
 
 const M = 'bakipay';
 
-function checkoutRow(ctx: Ctx, ref: string) {
-  const row = ctx.db.prepare('SELECT run_id AS runId, customer_id AS customerId FROM checkout_refs WHERE ref = ?').get(ref) as
+async function checkoutRow(ctx: Ctx, ref: string) {
+  const row = await ctx.db.get('SELECT run_id AS "runId", customer_id AS "customerId" FROM checkout_refs WHERE ref = ?', ref) as
     | { runId: string; customerId: string }
     | undefined;
   if (!row) throw new AppError('CHECKOUT_NOT_FOUND', 404, 'This QR code is not recognised. Ask the shop for a fresh one.');
@@ -71,10 +71,10 @@ function ledgerView(c: Customer) {
   };
 }
 
-export function getCheckout(ctx: Ctx, s: Session, ref: string) {
-  const { runId, customerId } = checkoutRow(ctx, ref);
-  activeRun(ctx.db, runId);
-  const { doc } = readState<BakiState>(ctx.db, runId, M);
+export async function getCheckout(ctx: Ctx, s: Session, ref: string) {
+  const { runId, customerId } = await checkoutRow(ctx, ref);
+  await activeRun(ctx.db, runId);
+  const { doc } = await readState<BakiState>(ctx.db, runId, M);
   const co = doc.checkouts[ref];
   const c = doc.customers[customerId];
   const granted = hasGrant(s, runId, customerPersona(customerId));
@@ -124,10 +124,10 @@ export function getCheckout(ctx: Ctx, s: Session, ref: string) {
   };
 }
 
-export function createQuote(ctx: Ctx, s: Session, runId: string, body: { checkoutRef?: unknown; choice?: unknown; amountPaise?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function createQuote(ctx: Ctx, s: Session, runId: string, body: { checkoutRef?: unknown; choice?: unknown; amountPaise?: unknown }) {
+  await activeRun(ctx.db, runId);
   if (typeof body.checkoutRef !== 'string') throw new AppError('BAD_REQUEST', 400, 'Missing checkout.');
-  const row = checkoutRow(ctx, body.checkoutRef);
+  const row = await checkoutRow(ctx, body.checkoutRef);
   if (row.runId !== runId) throw new AppError('NOT_FOUND', 404, 'Checkout not found in this scene.');
   requireGrant(s, runId, customerPersona(row.customerId));
   const choice = body.choice as Choice;
@@ -142,8 +142,8 @@ export function createQuote(ctx: Ctx, s: Session, runId: string, body: { checkou
     }
     amount = body.amountPaise;
   }
-  return tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  return await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const c = doc.customers[row.customerId];
     if (inFlightPayment(doc, c.id)) throw new AppError('PAYMENT_IN_PROGRESS', 409, 'A payment is already being processed. Check its status first.', true);
@@ -165,8 +165,8 @@ export function createQuote(ctx: Ctx, s: Session, runId: string, body: { checkou
       expiresAt: new Date(now + QUOTE_TTL_MS).toISOString(),
     };
     doc.quotes[q.id] = q;
-    writeState(ctx.db, runId, M, st.version, doc);
-    logEvent(ctx.db, runId, customerPersona(c.id), 'QUOTE_CREATED', { quoteId: q.id, amountPaise: q.amountPaise, choice, quoteVersion: q.quoteVersion });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await logEvent(ctx.db, runId, customerPersona(c.id), 'QUOTE_CREATED', { quoteId: q.id, amountPaise: q.amountPaise, choice, quoteVersion: q.quoteVersion });
     return {
       quote: q,
       merchantName: doc.merchant.name,
@@ -182,20 +182,20 @@ export function createQuote(ctx: Ctx, s: Session, runId: string, body: { checkou
 }
 
 export async function confirmPayment(ctx: Ctx, s: Session, runId: string, body: Record<string, unknown>) {
-  activeRun(ctx.db, runId);
+  await activeRun(ctx.db, runId);
   const { quoteId, quoteVersion, idempotencyKey, confirmation } = body;
   if (typeof quoteId !== 'string' || typeof quoteVersion !== 'number' || !validKey(idempotencyKey) || confirmation !== 'approve') {
     throw new AppError('BAD_REQUEST', 400, 'Review the amount and confirm again.');
   }
   const payload = { quoteId, quoteVersion, confirmation };
-  const created = tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  const created = await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const q = doc.quotes[quoteId];
     if (!q) throw new AppError('QUOTE_NOT_FOUND', 404, 'This quote was not found. Review the amount again.');
     const persona = customerPersona(q.customerId);
     requireGrant(s, runId, persona);
-    const replay = findCommand(ctx.db, runId, 'bakipay.confirm', idempotencyKey, payload);
+    const replay = await findCommand(ctx.db, runId, 'bakipay.confirm', idempotencyKey, payload);
     if (replay) return { paymentId: replay, replayed: true };
     const c = doc.customers[q.customerId];
     if (q.quoteVersion !== quoteVersion || !isQuoteLive(q, c, Date.now())) {
@@ -217,25 +217,25 @@ export async function confirmPayment(ctx: Ctx, s: Session, runId: string, body: 
     p.providerRef = `MOCKUPI-${runId}-${p.id}`;
     q.status = 'USED';
     doc.payments[p.id] = p;
-    writeState(ctx.db, runId, M, st.version, doc);
-    saveCommand(ctx.db, runId, 'bakipay.confirm', idempotencyKey, persona, payload, p.id);
-    logEvent(ctx.db, runId, persona, 'PAYMENT_APPROVED_BY_CUSTOMER', { paymentId: p.id, amountPaise: p.amountPaise, quoteId: q.id });
-    if (p.status === 'AWAITING_MERCHANT') logEvent(ctx.db, runId, 'system', 'MERCHANT_APPROVAL_REQUIRED', { paymentId: p.id });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await saveCommand(ctx.db, runId, 'bakipay.confirm', idempotencyKey, persona, payload, p.id);
+    await logEvent(ctx.db, runId, persona, 'PAYMENT_APPROVED_BY_CUSTOMER', { paymentId: p.id, amountPaise: p.amountPaise, quoteId: q.id });
+    if (p.status === 'AWAITING_MERCHANT') await logEvent(ctx.db, runId, 'system', 'MERCHANT_APPROVAL_REQUIRED', { paymentId: p.id });
     return { paymentId: p.id, replayed: false };
   });
   ctx.hub.notify(runId, M);
-  const st = readState<BakiState>(ctx.db, runId, M).doc;
+  const st = (await readState<BakiState>(ctx.db, runId, M)).doc;
   if (st.payments[created.paymentId].status === 'PROCESSING') await processPayment(ctx, runId, created.paymentId);
-  return { replayed: created.replayed, payment: currentPayment(ctx, runId, created.paymentId) };
+  return { replayed: created.replayed, payment: await currentPayment(ctx, runId, created.paymentId) };
 }
 
-function currentPayment(ctx: Ctx, runId: string, paymentId: string) {
-  const doc = readState<BakiState>(ctx.db, runId, M).doc;
+async function currentPayment(ctx: Ctx, runId: string, paymentId: string) {
+  const doc = (await readState<BakiState>(ctx.db, runId, M)).doc;
   return paymentView(doc.payments[paymentId], doc);
 }
 
 async function processPayment(ctx: Ctx, runId: string, paymentId: string) {
-  const doc = readState<BakiState>(ctx.db, runId, M).doc;
+  const doc = (await readState<BakiState>(ctx.db, runId, M)).doc;
   const p = doc.payments[paymentId];
   if (p.status !== 'PROCESSING' || !p.providerRef) return;
   let outcome: 'SUCCESS' | 'PENDING' | 'FAILED' | 'TIMEOUT';
@@ -247,33 +247,33 @@ async function processPayment(ctx: Ctx, runId: string, paymentId: string) {
   } catch {
     outcome = 'TIMEOUT';
   }
-  applyProviderResult(ctx, runId, paymentId, outcome, amount);
+  await applyProviderResult(ctx, runId, paymentId, outcome, amount);
 }
 
-export function applyProviderResult(ctx: Ctx, runId: string, paymentId: string, outcome: string, providerAmount: number) {
+export async function applyProviderResult(ctx: Ctx, runId: string, paymentId: string, outcome: string, providerAmount: number) {
   if (outcome !== 'SUCCESS' && outcome !== 'FAILED') {
-    tx(ctx.db, () => logEvent(ctx.db, runId, 'mock-upi', outcome === 'PENDING' ? 'PROVIDER_PENDING' : 'PROVIDER_TIMEOUT', { paymentId }));
+    await tx(ctx.db, async () => await logEvent(ctx.db, runId, 'mock-upi', outcome === 'PENDING' ? 'PROVIDER_PENDING' : 'PROVIDER_TIMEOUT', { paymentId }));
     ctx.hub.notify(runId, M);
     return;
   }
-  tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const p = doc.payments[paymentId];
     if (p.status !== 'PROCESSING' || !p.providerRef) return;
-    if (!claimProviderEvent(ctx.db, runId, p.providerRef, outcome)) return; // already applied once
+    if (!await claimProviderEvent(ctx.db, runId, p.providerRef, outcome)) return; // already applied once
     if (outcome === 'FAILED') {
       p.status = 'FAILED';
       p.failureCode = 'PROVIDER_DECLINED';
-      writeState(ctx.db, runId, M, st.version, doc);
-      logEvent(ctx.db, runId, 'mock-upi', 'PAYMENT_FAILED', { paymentId });
+      await writeState(ctx.db, runId, M, st.version, doc);
+      await logEvent(ctx.db, runId, 'mock-upi', 'PAYMENT_FAILED', { paymentId });
       return;
     }
     if (providerAmount !== p.amountPaise) {
       p.status = 'NEEDS_REVIEW';
       p.failureCode = 'AMOUNT_MISMATCH';
-      writeState(ctx.db, runId, M, st.version, doc);
-      logEvent(ctx.db, runId, 'mock-upi', 'SETTLEMENT_FACTS_INCONSISTENT', { paymentId });
+      await writeState(ctx.db, runId, M, st.version, doc);
+      await logEvent(ctx.db, runId, 'mock-upi', 'SETTLEMENT_FACTS_INCONSISTENT', { paymentId });
       return;
     }
     const c = doc.customers[p.customerId];
@@ -285,8 +285,8 @@ export function applyProviderResult(ctx: Ctx, runId: string, paymentId: string, 
     p.confirmedAt = nowIso();
     c.lastPaid = p.confirmedAt.slice(0, 10);
     for (const q of Object.values(doc.quotes)) if (q.customerId === c.id && q.status === 'OPEN') q.status = 'EXPIRED';
-    writeState(ctx.db, runId, M, st.version, doc);
-    insertReceipt(ctx.db, runId, p.receiptId, M, p.id, p.amountPaise, {
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await insertReceipt(ctx.db, runId, p.receiptId, M, p.id, p.amountPaise, {
       receiptId: p.receiptId,
       merchant: doc.merchant.name,
       customer: c.name,
@@ -296,17 +296,17 @@ export function applyProviderResult(ctx: Ctx, runId: string, paymentId: string, 
       confirmedAt: p.confirmedAt,
       simulation: true,
     });
-    logEvent(ctx.db, runId, 'mock-upi', 'PAYMENT_CONFIRMED', { paymentId, receiptId: p.receiptId, amountPaise: p.amountPaise });
-    if (c.id === 'ramesh') stampEndpoint(ctx.db, runId, 'bakipay-normal');
-    if (c.id === 'sunita') stampEndpoint(ctx.db, runId, 'bakipay-exception');
+    await logEvent(ctx.db, runId, 'mock-upi', 'PAYMENT_CONFIRMED', { paymentId, receiptId: p.receiptId, amountPaise: p.amountPaise });
+    if (c.id === 'ramesh') await stampEndpoint(ctx.db, runId, 'bakipay-normal');
+    if (c.id === 'sunita') await stampEndpoint(ctx.db, runId, 'bakipay-exception');
   });
   ctx.hub.notify(runId, M);
 }
 
 /** Safe after timeouts or reconnects: a processing payment is resolved by querying the rail with our own reference. */
 export async function getPayment(ctx: Ctx, s: Session, runId: string, paymentId: string) {
-  activeRun(ctx.db, runId);
-  let doc = readState<BakiState>(ctx.db, runId, M).doc;
+  await activeRun(ctx.db, runId);
+  let doc = (await readState<BakiState>(ctx.db, runId, M)).doc;
   const p = doc.payments[paymentId];
   if (!p) throw new AppError('NOT_FOUND', 404, 'Payment not found.');
   if (!hasGrant(s, runId, customerPersona(p.customerId)) && !hasGrant(s, runId, 'merchant:sharma')) {
@@ -317,21 +317,21 @@ export async function getPayment(ctx: Ctx, s: Session, runId: string, paymentId:
     if (!res) {
       await processPayment(ctx, runId, paymentId); // submit never reached the rail (e.g. restart): resubmit with the same reference
     } else {
-      applyProviderResult(ctx, runId, paymentId, res.outcome, res.amountPaise);
+      await applyProviderResult(ctx, runId, paymentId, res.outcome, res.amountPaise);
     }
-    doc = readState<BakiState>(ctx.db, runId, M).doc;
+    doc = (await readState<BakiState>(ctx.db, runId, M)).doc;
   }
   return { payment: paymentView(doc.payments[paymentId], doc) };
 }
 
 export async function merchantReview(ctx: Ctx, s: Session, runId: string, paymentId: string, body: { decision?: unknown; reason?: unknown }) {
-  activeRun(ctx.db, runId);
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, 'merchant:sharma');
   if (body.decision !== 'approve' && body.decision !== 'reject') throw new AppError('BAD_REQUEST', 400, 'Approve or reject this payment.');
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 140) : '';
   if (body.decision === 'reject' && !reason) throw new AppError('REASON_REQUIRED', 422, 'Add a short reason so the customer knows what to do next.');
-  const next = tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  const next = await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const p = doc.payments[paymentId];
     if (!p) throw new AppError('NOT_FOUND', 404, 'Payment not found.');
@@ -342,13 +342,13 @@ export async function merchantReview(ctx: Ctx, s: Session, runId: string, paymen
     p.merchantDecision = { decision: body.decision as 'approve' | 'reject', at: nowIso(), ...(reason ? { reason } : {}) };
     if (!stillValid) {
       p.status = 'EXPIRED';
-      writeState(ctx.db, runId, M, st.version, doc);
-      logEvent(ctx.db, runId, 'merchant:sharma', 'MERCHANT_APPROVAL_EXPIRED', { paymentId });
+      await writeState(ctx.db, runId, M, st.version, doc);
+      await logEvent(ctx.db, runId, 'merchant:sharma', 'MERCHANT_APPROVAL_EXPIRED', { paymentId });
       return 'expired' as const;
     }
     p.status = body.decision === 'approve' ? 'PROCESSING' : 'REJECTED';
-    writeState(ctx.db, runId, M, st.version, doc);
-    logEvent(ctx.db, runId, 'merchant:sharma', body.decision === 'approve' ? 'MERCHANT_APPROVED_QUOTE' : 'MERCHANT_REJECTED_QUOTE', {
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await logEvent(ctx.db, runId, 'merchant:sharma', body.decision === 'approve' ? 'MERCHANT_APPROVED_QUOTE' : 'MERCHANT_REJECTED_QUOTE', {
       paymentId,
       amountPaise: p.amountPaise,
       quoteId: p.quoteId,
@@ -359,13 +359,13 @@ export async function merchantReview(ctx: Ctx, s: Session, runId: string, paymen
   ctx.hub.notify(runId, M);
   if (next === 'expired') throw new AppError('QUOTE_EXPIRED', 409, 'This quote expired before approval. The customer needs to review a fresh amount.', true);
   if (next === 'PROCESSING') await processPayment(ctx, runId, paymentId);
-  return { payment: currentPayment(ctx, runId, paymentId) };
+  return { payment: await currentPayment(ctx, runId, paymentId) };
 }
 
-export function createDispute(ctx: Ctx, s: Session, runId: string, body: { checkoutRef?: unknown; amountPaise?: unknown; claimedDate?: unknown; note?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function createDispute(ctx: Ctx, s: Session, runId: string, body: { checkoutRef?: unknown; amountPaise?: unknown; claimedDate?: unknown; note?: unknown }) {
+  await activeRun(ctx.db, runId);
   if (typeof body.checkoutRef !== 'string') throw new AppError('BAD_REQUEST', 400, 'Missing checkout.');
-  const row = checkoutRow(ctx, body.checkoutRef);
+  const row = await checkoutRow(ctx, body.checkoutRef);
   if (row.runId !== runId) throw new AppError('NOT_FOUND', 404, 'Checkout not found in this scene.');
   const persona = customerPersona(row.customerId);
   requireGrant(s, runId, persona);
@@ -375,8 +375,8 @@ export function createDispute(ctx: Ctx, s: Session, runId: string, body: { check
   }
   const claimedDate = typeof body.claimedDate === 'string' ? body.claimedDate.slice(0, 40) : '';
   const note = typeof body.note === 'string' ? body.note.slice(0, 140) : '';
-  const out = tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  const out = await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const c = doc.customers[row.customerId];
     if (openDispute(doc, c.id)) throw new AppError('DISPUTE_ALREADY_OPEN', 409, 'The shop is already checking a cash payment for you.');
@@ -397,22 +397,22 @@ export function createDispute(ctx: Ctx, s: Session, runId: string, body: { check
     doc.disputes[d.id] = d;
     c.ledgerVersion += 1; // freezes the disputed portion: earlier quotes go stale
     for (const q of Object.values(doc.quotes)) if (q.customerId === c.id && q.status === 'OPEN') q.status = 'EXPIRED';
-    writeState(ctx.db, runId, M, st.version, doc);
-    logEvent(ctx.db, runId, persona, 'CASH_DISPUTE_OPENED', { disputeId: d.id, amountPaise: amount, claimedDate });
+    await writeState(ctx.db, runId, M, st.version, doc);
+    await logEvent(ctx.db, runId, persona, 'CASH_DISPUTE_OPENED', { disputeId: d.id, amountPaise: amount, claimedDate });
     return d;
   });
   ctx.hub.notify(runId, M);
   return { dispute: out };
 }
 
-export function reviewDispute(ctx: Ctx, s: Session, runId: string, disputeId: string, body: { decision?: unknown; reason?: unknown }) {
-  activeRun(ctx.db, runId);
+export async function reviewDispute(ctx: Ctx, s: Session, runId: string, disputeId: string, body: { decision?: unknown; reason?: unknown }) {
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, 'merchant:sharma');
   if (body.decision !== 'confirm' && body.decision !== 'reject') throw new AppError('BAD_REQUEST', 400, 'Confirm or reject the cash payment.');
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 140) : '';
   if (body.decision === 'reject' && !reason) throw new AppError('REASON_REQUIRED', 422, 'Add a short reason so the customer knows what to do next.');
-  const out = tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+  const out = await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const doc = st.doc;
     const d = doc.disputes[disputeId];
     if (!d) throw new AppError('NOT_FOUND', 404, 'Dispute not found.');
@@ -435,25 +435,25 @@ export function reviewDispute(ctx: Ctx, s: Session, runId: string, disputeId: st
         items,
         at: d.reviewedAt,
       });
-      logEvent(ctx.db, runId, 'merchant:sharma', 'CASH_CORRECTION_RECORDED', { disputeId, amountPaise: d.amountPaise, oldBeforePaise: before, oldAfterPaise: d.oldAfterPaise });
+      await logEvent(ctx.db, runId, 'merchant:sharma', 'CASH_CORRECTION_RECORDED', { disputeId, amountPaise: d.amountPaise, oldBeforePaise: before, oldAfterPaise: d.oldAfterPaise });
     } else {
       d.status = 'REJECTED';
       d.reason = reason;
       c.ledgerVersion += 1;
-      logEvent(ctx.db, runId, 'merchant:sharma', 'CASH_CLAIM_REJECTED', { disputeId, reason });
+      await logEvent(ctx.db, runId, 'merchant:sharma', 'CASH_CLAIM_REJECTED', { disputeId, reason });
     }
     for (const q of Object.values(doc.quotes)) if (q.customerId === c.id && q.status === 'OPEN') q.status = 'EXPIRED';
-    writeState(ctx.db, runId, M, st.version, doc);
+    await writeState(ctx.db, runId, M, st.version, doc);
     return d;
   });
   ctx.hub.notify(runId, M);
   return { dispute: out };
 }
 
-export function merchantView(ctx: Ctx, s: Session, runId: string) {
-  activeRun(ctx.db, runId);
+export async function merchantView(ctx: Ctx, s: Session, runId: string) {
+  await activeRun(ctx.db, runId);
   requireGrant(s, runId, 'merchant:sharma');
-  const { doc } = readState<BakiState>(ctx.db, runId, M);
+  const { doc } = await readState<BakiState>(ctx.db, runId, M);
   const payments = Object.values(doc.payments).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return {
     runId,
@@ -483,23 +483,23 @@ export function merchantView(ctx: Ctx, s: Session, runId: string) {
 }
 
 /** Presenter control: the shop adds a ₹50 line to Ramesh's old dues so an open quote goes stale. */
-export function injectBalanceChange(ctx: Ctx, runId: string) {
-  tx(ctx.db, () => {
-    const st = readState<BakiState>(ctx.db, runId, M);
+export async function injectBalanceChange(ctx: Ctx, runId: string) {
+  await tx(ctx.db, async () => {
+    const st = await readState<BakiState>(ctx.db, runId, M);
     const c = st.doc.customers.ramesh;
     if (inFlightPayment(st.doc, c.id)) throw new AppError('PAYMENT_IN_PROGRESS', 409, 'A payment is processing.');
     const n = c.items.length + 1;
     c.items.push({ id: `R-OLD-X${n}`, kind: 'OLD', label: 'Biscuits (added by shop)', date: '2026-11-28', amountPaise: rs(50), openPaise: rs(50), seq: 20 + n });
     c.ledgerVersion += 1;
-    writeState(ctx.db, runId, M, st.version, st.doc);
-    logEvent(ctx.db, runId, 'presenter', 'LEDGER_EDITED_BY_SHOP', { customerId: 'ramesh', amountPaise: rs(50) });
+    await writeState(ctx.db, runId, M, st.version, st.doc);
+    await logEvent(ctx.db, runId, 'presenter', 'LEDGER_EDITED_BY_SHOP', { customerId: 'ramesh', amountPaise: rs(50) });
   });
   ctx.hub.notify(runId, M);
 }
 
-export function getReceipt(ctx: Ctx, s: Session, runId: string, receiptId: string) {
-  getRunForReceipt(ctx, runId);
-  const row = ctx.db.prepare('SELECT id, module, source_id AS sourceId, amount_paise AS amountPaise, doc, created_at AS createdAt FROM receipts WHERE run_id = ? AND id = ?').get(runId, receiptId) as
+export async function getReceipt(ctx: Ctx, s: Session, runId: string, receiptId: string) {
+  await getRunForReceipt(ctx, runId);
+  const row = await ctx.db.get('SELECT id, module, source_id AS "sourceId", amount_paise AS "amountPaise", doc, created_at AS "createdAt" FROM receipts WHERE run_id = ? AND id = ?', runId, receiptId) as
     | { id: string; module: string; sourceId: string; amountPaise: number; doc: string; createdAt: string }
     | undefined;
   if (!row) throw new AppError('NOT_FOUND', 404, 'Receipt not found.');
@@ -511,7 +511,7 @@ export function getReceipt(ctx: Ctx, s: Session, runId: string, receiptId: strin
   return { receipt: { ...doc, id: row.id, module: row.module, amountPaise: row.amountPaise, createdAt: row.createdAt } };
 }
 
-function getRunForReceipt(ctx: Ctx, runId: string) {
-  const run = ctx.db.prepare('SELECT id FROM runs WHERE id = ?').get(runId);
+async function getRunForReceipt(ctx: Ctx, runId: string) {
+  const run = await ctx.db.get('SELECT id FROM runs WHERE id = ?', runId);
   if (!run) throw new AppError('RUN_NOT_FOUND', 404, 'Scene not found.');
 }

@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { openDb, type Db } from './db.js';
+import { openPostgres, openSqlite, type Db } from './db.js';
 import { AppError, errorBody } from './errors.js';
 import { Hub, anyGrant, csrfGuard, sessionMiddleware, saveSession } from './infra.js';
 import { MockRail } from './adapters/provider.js';
@@ -15,12 +15,15 @@ import * as jod from './services/jod.js';
 import { validateFixtures } from './fixtures/validate.js';
 
 export interface AppOptions {
-  dbPath: string;
+  /** local SQLite file (laptop, tests); ignored when databaseUrl is set */
+  dbPath?: string;
+  /** Postgres connection string (Neon) for the hosted link */
+  databaseUrl?: string;
   latencyMs?: number;
   webDist?: string;
   /** false on hosted serverless previews: clients poll instead of holding a stream open */
   sse?: boolean;
-  /** shared online preview (state lives in one instance's temp storage and resets after inactivity) */
+  /** the public hosted link (Vercel) */
   hosted?: boolean;
   /** live model lines; off unless enabled (then 3 s timeout + canned fallback) */
   ai?: { enabled: boolean; model?: string; transport?: Transport; log?: (m: string) => void };
@@ -37,7 +40,7 @@ const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) 
 };
 
 export function createApp(opts: AppOptions) {
-  const db: Db = openDb(opts.dbPath);
+  const db: Db = opts.databaseUrl ? openPostgres(opts.databaseUrl) : openSqlite(opts.dbPath ?? ':memory:');
   const hub = new Hub();
   const rail = new MockRail(db, opts.latencyMs ?? 0);
   const ctx: Ctx = { db, hub, rail };
@@ -66,23 +69,29 @@ export function createApp(opts: AppOptions) {
   /* ---- health & session ---- */
   api.get(
     '/health',
-    wrap(() => {
+    wrap(async () => {
       let dbOk = true;
       try {
-        db.prepare('SELECT 1').get();
+        await db.get('SELECT 1');
       } catch {
         dbOk = false;
       }
+      const live = writer.mode().path === 'live';
+      const pgDb = db.kind === 'postgres';
       return {
         ok: dbOk && fixtureCheck.ok,
         api: 'ok',
         db: dbOk ? 'ok' : 'error',
+        storage: pgDb ? 'Neon Postgres (hosted; every visitor and server instance shares it)' : 'SQLite (one local file)',
         moneyRails: 'mock (local, no network)',
         taxRecords: 'synthetic samples (local)',
         ai: writer.mode(),
         fixtures: fixtureCheck,
         hosted: Boolean(opts.hosted),
-        externalCalls: writer.mode().path === 'live' ? 'LLM only (PW_AI=live); canned fallback on failure or after 3 s' : 'none',
+        externalCalls:
+          [pgDb ? 'demo database (Neon Postgres, synthetic data only)' : null, live ? 'LLM (PW_AI=live; canned fallback on failure or after 3 s)' : null]
+            .filter(Boolean)
+            .join(' + ') || 'none',
         node: process.version,
       };
     }),
@@ -95,9 +104,9 @@ export function createApp(opts: AppOptions) {
   /* ---- demo console ---- */
   api.post(
     '/demo/presenter',
-    wrap((req) => {
+    wrap(async (req) => {
       req.session.role = 'presenter';
-      saveSession(db, req.session);
+      await saveSession(db, req.session);
       return { role: 'presenter' };
     }),
   );
@@ -105,45 +114,45 @@ export function createApp(opts: AppOptions) {
   api.post('/demo/stage', wrap((req, res) => (res.status(201), demo.startStage(ctx, req.session))));
   api.post(
     '/demo/runs',
-    wrap((req, res) => {
-      const run = demo.createRun(ctx, req.session, req.body?.scene as SceneKey);
+    wrap(async (req, res) => {
+      const run = await demo.createRun(ctx, req.session, req.body?.scene as SceneKey);
       res.status(201);
-      return { run, stage: demo.stageView(ctx, req.session) };
+      return { run, stage: await demo.stageView(ctx, req.session) };
     }),
   );
   api.post(
     '/demo/runs/:runId/reset',
-    wrap((req) => {
-      const run = demo.resetRun(ctx, req.session, req.params.runId);
-      return { run, stage: demo.stageView(ctx, req.session) };
+    wrap(async (req) => {
+      const run = await demo.resetRun(ctx, req.session, req.params.runId);
+      return { run, stage: await demo.stageView(ctx, req.session) };
     }),
   );
   api.post('/demo/runs/:runId/provider', wrap((req) => demo.setProviderPlan(ctx, req.session, req.params.runId, req.body?.nextOutcome)));
   api.post(
     '/demo/runs/:runId/inject',
-    wrap((req) => {
-      const run = demo.activeRun(db, req.params.runId);
+    wrap(async (req) => {
+      const run = await demo.activeRun(db, req.params.runId);
       demo.requireOwner(req.session, run);
       const action = req.body?.action;
-      if (action === 'ramesh-balance-change' && run.scene === 'bakipay') baki.injectBalanceChange(ctx, run.id);
-      else if (action === 'reverse-4821' && run.scene === 'ak-normal') ak.injectReversal(ctx, run.id);
-      else if (action === 'zomato-26as-update' && run.scene === 'jod-mismatch') jod.injectZomatoUpdate(ctx, run.id);
+      if (action === 'ramesh-balance-change' && run.scene === 'bakipay') await baki.injectBalanceChange(ctx, run.id);
+      else if (action === 'reverse-4821' && run.scene === 'ak-normal') await ak.injectReversal(ctx, run.id);
+      else if (action === 'zomato-26as-update' && run.scene === 'jod-mismatch') await jod.injectZomatoUpdate(ctx, run.id);
       else throw new AppError('BAD_REQUEST', 400, 'That control does not apply to this scene.');
       return { ok: true, action };
     }),
   );
-  api.get('/demo/runs/:runId/events', wrap((req) => ({ events: demo.auditTrail(ctx, req.session, req.params.runId) })));
+  api.get('/demo/runs/:runId/events', wrap(async (req) => ({ events: await demo.auditTrail(ctx, req.session, req.params.runId) })));
   api.post('/demo/session/persona', wrap((req) => demo.grantPersona(ctx, req.session, req.body ?? {})));
-  api.post('/demo/timings', wrap((req, res) => (res.status(201), { timing: demo.startTiming(ctx, req.session, req.body ?? {}) })));
-  api.post('/demo/timings/:id/stop', wrap((req) => ({ timing: demo.stopTiming(ctx, req.session, req.params.id, req.body ?? {}) })));
+  api.post('/demo/timings', wrap(async (req, res) => (res.status(201), { timing: await demo.startTiming(ctx, req.session, req.body ?? {}) })));
+  api.post('/demo/timings/:id/stop', wrap(async (req) => ({ timing: await demo.stopTiming(ctx, req.session, req.params.id, req.body ?? {}) })));
   api.get('/demo/results', wrap((req) => demo.results(ctx, req.session)));
 
   /* ---- live updates ---- */
-  api.get('/runs/:runId/stream', (req, res, next) => {
-    // hosted preview: no long-lived streams; the client falls back to polling
+  api.get('/runs/:runId/stream', async (req, res, next) => {
+    // hosted link: no long-lived streams on serverless; the client polls instead
     if (opts.sse === false) return void res.status(204).end();
     try {
-      const run = demo.getRun(db, req.params.runId);
+      const run = await demo.getRun(db, req.params.runId);
       if (!anyGrant(req.session, run.id) && run.owner_sid !== req.session.id) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -228,5 +237,5 @@ export function createApp(opts: AppOptions) {
     app.get('*', (_req, res) => res.sendFile(join(opts.webDist!, 'index.html')));
   }
 
-  return { app, ctx, close: () => (hub.closeAll(), db.close()) };
+  return { app, ctx, db, close: async () => (hub.closeAll(), await db.close()) };
 }

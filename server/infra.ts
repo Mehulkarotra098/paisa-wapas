@@ -43,31 +43,39 @@ function parseCookies(header: string | undefined): Record<string, string> {
   return out;
 }
 
-export function loadSession(db: Db, id: string): Session | null {
-  const row = db.prepare('SELECT id, role, grants, stage FROM sessions WHERE id = ?').get(id) as
+export async function loadSession(db: Db, id: string): Promise<Session | null> {
+  const row = await db.get('SELECT id, role, grants, stage FROM sessions WHERE id = ?', id) as
     | { id: string; role: Session['role']; grants: string; stage: string }
     | undefined;
   if (!row) return null;
   return { id: row.id, role: row.role, grants: JSON.parse(row.grants), stage: JSON.parse(row.stage) };
 }
 
-export function saveSession(db: Db, s: Session) {
-  db.prepare('UPDATE sessions SET role = ?, grants = ?, stage = ? WHERE id = ?').run(s.role, JSON.stringify(s.grants), JSON.stringify(s.stage), s.id);
+export async function saveSession(db: Db, s: Session) {
+  await db.run('UPDATE sessions SET role = ?, grants = ?, stage = ? WHERE id = ?', s.role, JSON.stringify(s.grants), JSON.stringify(s.stage), s.id);
 }
 
 export function sessionMiddleware(db: Db) {
   return (req: Request, res: Response, next: NextFunction) => {
     req.requestId = opaqueId('req-', 8);
+    db.ready()
+      .then(() => attachSession(db, req, res))
+      .then(() => next(), next);
+  };
+}
+
+async function attachSession(db: Db, req: Request, res: Response) {
+  {
+    const secure = req.secure || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
     const sid = parseCookies(req.headers.cookie)[COOKIE];
-    let s = sid && /^sid-[A-Z0-9]{24}$/.test(sid) ? loadSession(db, sid) : null;
+    let s = sid && /^sid-[A-Z0-9]{24}$/.test(sid) ? await loadSession(db, sid) : null;
     if (!s) {
       s = { id: opaqueId('sid-', 24), role: 'viewer', grants: [], stage: {} };
-      db.prepare('INSERT INTO sessions (id, role, grants, stage, created_at) VALUES (?, ?, ?, ?, ?)').run(s.id, s.role, '[]', '{}', nowIso());
-      res.setHeader('Set-Cookie', `${COOKIE}=${s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`);
+      await db.run('INSERT INTO sessions (id, role, grants, stage, created_at) VALUES (?, ?, ?, ?, ?)', s.id, s.role, '[]', '{}', nowIso());
+      res.setHeader('Set-Cookie', `${COOKIE}=${s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400${secure}`);
     }
     req.session = s;
-    next();
-  };
+  }
 }
 
 /** Same-origin guard for state-changing requests driven by the cookie session. */
@@ -112,8 +120,8 @@ export function stableHash(payload: unknown): string {
   return createHash('sha256').update(JSON.stringify(norm(payload))).digest('hex');
 }
 
-export function findCommand(db: Db, runId: string, scope: string, key: string, payload: unknown): string | null {
-  const row = db.prepare('SELECT payload_hash, resource_id FROM commands WHERE run_id = ? AND scope = ? AND idem_key = ?').get(runId, scope, key) as
+export async function findCommand(db: Db, runId: string, scope: string, key: string, payload: unknown): Promise<string | null> {
+  const row = await db.get('SELECT payload_hash, resource_id FROM commands WHERE run_id = ? AND scope = ? AND idem_key = ?', runId, scope, key) as
     | { payload_hash: string; resource_id: string }
     | undefined;
   if (!row) return null;
@@ -123,8 +131,8 @@ export function findCommand(db: Db, runId: string, scope: string, key: string, p
   return row.resource_id;
 }
 
-export function saveCommand(db: Db, runId: string, scope: string, key: string, actor: string, payload: unknown, resourceId: string) {
-  db.prepare('INSERT INTO commands (run_id, scope, idem_key, actor, payload_hash, resource_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+export async function saveCommand(db: Db, runId: string, scope: string, key: string, actor: string, payload: unknown, resourceId: string) {
+  await db.run('INSERT INTO commands (run_id, scope, idem_key, actor, payload_hash, resource_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 
     runId,
     scope,
     key,

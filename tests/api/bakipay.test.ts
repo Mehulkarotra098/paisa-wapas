@@ -162,7 +162,7 @@ describe('BakiPay API', () => {
     const m = await c.get<Any>(`/runs/${bakiRun}/bakipay/merchant`);
     expect(m.body.summary.receiptCount).toBe(1);
     expect(m.body.summary.collectedTodayPaise).toBe(124000);
-    const receipts = t.ctx.db.prepare('SELECT COUNT(*) AS n FROM receipts WHERE run_id = ?').get(bakiRun) as { n: number };
+    const receipts = (await t.ctx.db.get('SELECT COUNT(*) AS n FROM receipts WHERE run_id = ?', bakiRun)) as { n: number };
     expect(receipts.n).toBe(1);
   });
 
