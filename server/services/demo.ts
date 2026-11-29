@@ -3,7 +3,7 @@ import { insertState, logEvent, nowIso, tx, type Db } from '../db.js';
 import { opaqueId, saveSession, type Grant, type Persona, type Session } from '../infra.js';
 import { BEATS, BEAT_KEYS, SCENES, SCENE_KEYS, type BeatKey, type Ctx, type SceneKey } from '../context.js';
 import { CUSTOMER_IDS, seedBakiPay, type CustomerId } from '../domain/bakipay.js';
-import { seedAk } from '../domain/aajkikamai.js';
+import { seedAk, type AkState } from '../domain/aajkikamai.js';
 import { seedJod, type JodState } from '../domain/jod.js';
 import { PLANNED_OUTCOMES, type PlannedOutcome } from '../adapters/provider.js';
 
@@ -271,13 +271,20 @@ export async function results(ctx: Ctx, s: Session) {
   for (const scene of SCENE_KEYS) {
     const runId = s.stage[scene];
     if (!runId) continue;
-    const rows = (await ctx.db.all('SELECT id, module, amount_paise AS "amountPaise", created_at AS "createdAt" FROM receipts WHERE run_id = ? AND module <> ? ORDER BY created_at', runId, 'aajkikamai-spend') as {
+    const rows = (await ctx.db.all('SELECT id, module, amount_paise AS "amountPaise", created_at AS "createdAt" FROM receipts WHERE run_id = ? ORDER BY created_at', runId) as {
       id: string;
       module: string;
       amountPaise: number;
       createdAt: string;
     }[]);
     outcomes.push(...rows.map((r) => ({ scene, runId, ...r })));
+  }
+  // AajKiKamai tracking: the outstanding payout the rider identified counts as the scene's outcome (no money moves)
+  const akRun = s.stage['ak-normal'];
+  if (akRun) {
+    const row = (await ctx.db.get("SELECT doc FROM state WHERE run_id = ? AND module = 'aajkikamai'", akRun)) as { doc: string } | undefined;
+    const idf = row ? (JSON.parse(row.doc) as AkState).identified : undefined;
+    if (idf) outcomes.push({ scene: 'ak-normal' as SceneKey, runId: akRun, id: 'AK tracking', module: 'aajkikamai', amountPaise: idf.outstandingPaise, createdAt: idf.at });
   }
   // review-ready JOD drafts count as outcomes too (no money moves: an estimate only)
   const drafts = [];

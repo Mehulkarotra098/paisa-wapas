@@ -66,7 +66,7 @@ describe('Raksha (refund becomes cover, demo insurer)', () => {
     expect(b.body.raksha.at).toBe(firstAt);
     // a cover never touches any demo balance
     const ak = await p.c.get<Any>(`/runs/${p.runId('ak-normal')}/aajkikamai`);
-    expect(ak.body.rider.balancePaise).toBe(12000);
+    expect(ak.body.summary.expectedPaise).toBe(234000); // JOD never touches AajKiKamai money
   });
 
   it('exception: matched ₹1,560 → ₹5 lakh for ₹499, ₹1,061 to the bank, upgrade to ₹10 lakh queued (₹500 more, ₹1,900 more to bank)', async () => {

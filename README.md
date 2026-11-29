@@ -4,7 +4,7 @@ Track 2 (AI-Powered Financial Journeys) prototype for the Paytm Build for India 
 Three live fintech journeys on **synthetic data with simulated money**:
 
 1. **BakiPay** — a shop checkout that shows today's bill (Aaj) and old dues (Baki), suggests an amount from the payer's habit, and records one receipt both customer and shop see.
-2. **AajKiKamai** — a rider releases part of their verified earnings early (simulated, platform-funded settlement), with any disputed earning held and named separately.
+2. **AajKiKamai** — next-morning payout tracking: after 36 deliveries across three platforms, the rider sees what is expected tomorrow (10 a.m.–noon IST, per-platform windows), which bank account each platform has confirmed, what has actually been credited, and which payout needs attention. "Need money tonight?" is an optional early release, only where the platform offers it.
 3. **JOD** — reconciles three payout statements with AIS and Form 26AS, asks the rider to confirm every flagged figure, and prepares a review-ready draft the rider files on the official portal. After the demo e-verification, **Raksha** offers to turn part of the estimated refund into an accident cover for the rider's mother (demo insurer, pricing hypotheses).
 
 **Roadmap only:** Bharpai (shop insurance claim preparation, phase 2) and Wapas (payment issue tracking). Neither has live controls.
@@ -93,8 +93,8 @@ The **/demo console** stays for setup: readiness check, Rehearsal / Live label, 
 |---|---|---|
 | BakiPay normal (Ramesh) | Start timer → **Simulate scan** → "Pay ₹1,240" (the line under it shows ₹300 today + ₹940 old dues → Sharma General Store) → 2-second mock UPI | Ramesh's confirmed receipt ("₹1,240 received", Baki ₹0, dark Soundbox strip) |
 | BakiPay exception (Sunita) | Exception · Sunita → Simulate scan → **This is wrong** → **Tuesday, cash** (₹500 held card) → merchant panel **Yes, ₹500 received** (Baki ₹1,150 → ₹650, struck through) → **Pay ₹500** (₹180 today + ₹320 old) | Sunita's confirmed receipt (Baki ₹330; shop ₹1,740 collected) |
-| AajKiKamai normal | **Release ₹2,106** (₹234 stays till Tuesday · ₹0 fee · not a loan) → **Pay mechanic ₹1,500** (wallet ₹2,226 → ₹726) | Confirmed release receipt |
-| AajKiKamai exception (#4821) | Hold card "1 delivery held: Swiggy order #4821 · ₹45" → **See why** → optional demo dispute (consent) → **Release ₹2,065** | Confirmed release receipt |
+| AajKiKamai · Next morning (12:05 pm) | Summary: **₹2,340 expected · ₹1,480 confirmed received · ₹860 outstanding**, "All 3 platforms confirmed Bank A ••4821", "Needs attention: XYZ ₹260" → tap the **XYZ** row (window 10:30–11:30 am passed, Bank A ••4821, no transfer reference) → **Check payout status** ("still processing, not failed") | The row that needs attention is opened (outstanding payout + its bank account identified) |
+| AajKiKamai · Tonight (8:40 pm, optional) | "Need money tonight?" (Zomato only, up to ₹1,332) → **₹1,000** → **Review release** (Zomato tomorrow ₹1,480 → ₹480, CG ₹600 and XYZ ₹260 unchanged, total ₹2,340 → ₹1,340) → **Release ₹1,000 now** | Early-release receipt with the revised amount due tomorrow |
 | JOD normal | **Use sample records** → **Separate income** (gross ₹7,32,000, refund stays ₹3,960) → **Review & file — ₹99** → tick each flag → **Approve draft** → guided handoff (official link) → **Submit & e-verify (demo)** → Raksha card → **Protect Ammi — ₹999** → **Confirm** ("₹10 lakh cover active for Ammi (demo)." · "₹2,961 lands in your bank if the refund is approved.") | Draft generated |
 | JOD exception (Zomato) | Use sample records → "₹2,400 unmatched · Zomato" hold card → Separate income → Review & file → tick rows, the ₹12,000 choice and the ₹2,400 acknowledgement → Approve draft → Submit & e-verify (demo) → **Protect Ammi — ₹499** → **Confirm** (₹5 lakh cover, ₹1,061 to bank if approved, upgrade queued) | Draft generated |
 
@@ -102,7 +102,7 @@ The **/demo console** stays for setup: readiness check, Rehearsal / Live label, 
 
 **Reset:** *Reset scene* gives that scene a new run ID (old links stop working). *Reset all scenes* is in the console. Only the presenter session that created a run can reset it.
 
-**Test controls** (console, under each scene): Anil ₹2,000 (no approval) and Kavita ₹2,001 (needs merchant approval); "Shop adds ₹50" (stale quote); next mock provider outcome (pending, decline, timeout); "Platform reverses #4821" (reversal after release); "Deductor's corrected 26AS row arrives" (changed source record).
+**Test controls** (console, under each scene): Anil ₹2,000 (no approval) and Kavita ₹2,001 (needs merchant approval); "Shop adds ₹50" (stale quote); next mock provider outcome (pending, decline, timeout); AajKiKamai platform and bank events (CG credit confirmation — send twice to show a duplicate is ignored; the CG bank record; a second Bank B loan credit; XYZ payout account missing / bank change pending / Bank C ••3306 / Bank A confirmed; XYZ sent); "Deductor's corrected 26AS row arrives" (changed source record).
 
 ### If something breaks on stage
 
@@ -119,7 +119,7 @@ The **/demo console** stays for setup: readiness check, Rehearsal / Live label, 
 | BakiPay | Ramesh (pays in full): ₹300 today + ₹940 old (12 Oct atta ₹450, 18 Oct dal ₹320, 24 Oct tel ₹170) = ₹1,240 → Baki ₹0 | Sunita (pays in parts): old ₹1,150 (12 Nov atta ₹450, 15 Nov dal ₹320, 18 Nov tel ₹380), claims ₹500 cash on Tuesday → shop confirms → ₹650 → pays ₹500 = ₹180 today + ₹320 old → ₹330 left |
 | Merchant after both | Collected today ₹1,740 · Old dues recovered ₹1,260 · Today's purchases paid ₹480 · cash correction ₹500 listed separately | |
 | Pending list (5 rows, smallest baki first) | Ramesh ₹940 *Pays in full* · Sunita ₹1,150 *Pays in parts* · Kavita ₹1,600 *Pays in parts* · Anil ₹1,800 *Pays in full* · Amit ₹2,100 *Stop credit* | |
-| AajKiKamai | Swiggy ₹1,480 (38) + Rapido ₹860 (22) = ₹2,340 verified → max ₹2,106, ₹234 stays, wallet ₹120 → ₹2,226 → pay mechanic ₹1,500 → ₹726. A ₹1,500 release instead leaves ₹606 available and ₹840 still to come. | Order #4821 ₹45 reversed → ₹2,295 verified → ₹2,065 (whole-rupee floor of ₹2,065.50), ₹230 stays, ₹45 held and named, wallet → ₹2,185 |
+| AajKiKamai (next morning, Mon 30 Nov 12:05 pm IST) | 36 deliveries on Sun 29 Nov: Zomato 21 = ₹1,480 (window 10–11 am, Zomato schedule) **Credited** (Bank A record matched on reference + account + amount, UTR-ZMT-3011-0042) · CG 9 = ₹600 (10 am–noon, no CG schedule) **Sent, awaiting credit confirmation** (UTR-CG-3011-7781) · XYZ 6 = ₹260 (10:30–11:30 am, XYZ schedule) **Expected window passed. Check payout status.** All three confirmed Bank A ••4821. Summary ₹2,340 / ₹1,480 / ₹860. Bank lines today: ₹1,480 NEFT Zomato (counted), ₹600 UPI with no payout reference (not counted), ₹600 Bank B ••7730 loan disbursal (never counted). Five earlier days of payouts, all credited and matched. | Tonight (Sun 29 Nov 8:40 pm): all three expected tomorrow; only Zomato offers early release, up to ₹1,332 (90%, whole rupees). A confirmed ₹1,000 makes Zomato tomorrow ₹480; CG ₹600 and XYZ ₹260 unchanged; total due tomorrow ₹1,340. Nothing is deducted before confirmation, and only once. |
 | JOD (FY 2025–26 / AY 2026–27) | Statements ₹7,20,000 (Swiggy TDS ₹360 · 194-O 0.1%, Zomato ₹2,400 · 194C 1%, Rapido ₹1,200 · 194C 1%), TDS ₹3,960. AIS Rapido ₹1,32,000 → ₹12,000 to confirm. *Separate income* → ₹7,32,000; 6% = ₹43,920; *Already in the total* → ₹7,20,000; 6% = ₹43,200. Tax ₹0 either way, estimate ₹3,960. *Need to verify* → no approval. | 26AS has no Zomato row → ₹1,560 matched, ₹2,400 held for the deductor; rider acknowledges; estimate ₹1,560; follow-up task, no revised return |
 | Raksha (after demo e-verification) | Estimate ₹3,960 → ₹10 lakh accident cover for Ammi for ₹999 → ₹2,961 to bank if the refund is approved | Estimate ₹1,560 → ₹5 lakh cover for ₹499 → ₹1,061 to bank if approved; upgrade queued (₹10 lakh for ₹500 more, ₹1,900 more to bank, total ₹2,961) when the ₹2,400 is confirmed and claimed; never fired automatically |
 
@@ -154,10 +154,9 @@ The master file's look, flows, figures and copy are built as written, except for
 
 | Master file says | This build | Why |
 |---|---|---|
-| Manual lines: "a loan at 12–45% a year", "lose tomorrow's work (~₹900)", "~4–5 hours … + ₹999 CA" | Fixture facts only (e.g. "wait 6 days for Tuesday's scheduled payout"); manual timing "pending" | Unsourced figures (earlier master §4.2, §16). |
-| "Dispute filed with GPS/drop proof" | "Dispute ref #4821 filed (demo evidence references)", after explicit consent; no location | Privacy and honesty. |
+| Manual lines: "a loan at 12–45% a year", "lose tomorrow's work (~₹900)", "~4–5 hours … + ₹999 CA" | Fixture facts only (e.g. "open each platform app and your bank SMS to work out which payout is missing"); manual timing "pending" | Unsourced figures (earlier master §4.2, §16). |
 | "Recovered today" | **"Collected today"** (₹1,740), with *Old dues recovered* ₹1,260 and *Today's purchases paid* ₹480 beside it | ₹1,740 includes today's purchases; the ₹500 cash correction is not a collection. |
-| "₹234 held till Tuesday" in the button subtext | "₹234 stays till Tuesday" (the canned AI line keeps "held till Tuesday's settlement") | The amber **Held** label is reserved for disputed holds (#4821, Sunita's ₹500, Zomato's ₹2,400). |
+| AajKiKamai weekly-payout story (Swiggy/Rapido, ₹2,106 release, #4821 reversal, mechanic payment) | Replaced on 29 Nov by next-morning payout tracking (Zomato / CG / XYZ, per-platform destinations, optional early release) | The team's updated AajKiKamai requirements. |
 | "Pay via Paytm QR" | "Scan to pay" with a demo QR | No integration or partnership exists. |
 | §3–§4 statistics (48.2% BillClap, 12–45% loans, 300% APR, ~₹900, merchant and UPI scale numbers) | Not shown in the UI. The pitch uses only the sourced figures in `docs/PITCH.md`. | Flagged or unverified. |
 | §10.3 "temperature 0.3" | No temperature sent; low effort instead | Claude Opus 5.5 rejects sampling parameters. |

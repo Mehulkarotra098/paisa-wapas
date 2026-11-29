@@ -8,6 +8,9 @@ import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Notice, PageHe
 import type { Key } from '../../locales/en';
 import { PalettePicker } from '../../lib/theme';
 
+/** AajKiKamai presenter events (synthetic platform/bank records); each has a fixed id, so a repeat is a duplicate. */
+const AK_EVENTS = ['cg-credit-confirmed', 'cg-bank-record', 'loan-credit-bank-b', 'xyz-dest-missing', 'xyz-bank-change-pending', 'xyz-registered-bank-c', 'xyz-dest-confirmed', 'xyz-sent'] as const;
+
 interface StageScene {
   scene: 'bakipay' | 'ak-normal' | 'ak-reversed' | 'jod-normal' | 'jod-mismatch';
   run: { id: string; status: string; createdAt: string } | null;
@@ -398,11 +401,12 @@ export function ConsolePage() {
                             {t('console.testControls')}
                           </summary>
                           <div className="stack-sm" style={{ marginTop: 10 }}>
-                            {k === 'ak-normal' && (
-                              <button type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy !== null} onClick={() => inject(sc.run!.id, 'reverse-4821', t('console.reverseDone'))}>
-                                {t('console.reverseCta')}
+                            <span className="small muted">{t('console.reverseCta')}</span>
+                            {AK_EVENTS.map((a) => (
+                              <button key={a} type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy !== null} onClick={() => inject(sc.run!.id, a, t('console.reverseDone'))}>
+                                {t(`console.akInj.${a}` as Key)}
                               </button>
-                            )}
+                            ))}
                             <ProviderSelect value={sc.nextProviderOutcome ?? 'SUCCESS'} onChange={(v) => provider(sc.run!.id, v)} id={`prov-${k}`} />
                           </div>
                         </details>

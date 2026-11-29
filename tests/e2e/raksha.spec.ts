@@ -44,7 +44,7 @@ test.describe('Raksha (the refund becomes cover)', () => {
     const v = await api(context, 'GET', `/runs/${run('jod-normal')}/jod`);
     expect(v.raksha).toMatchObject({ plan: '10L', premiumPaise: 99900, toBankPaise: 296100 });
     const ak = await api(context, 'GET', `/runs/${run('ak-normal')}/aajkikamai`);
-    expect(ak.rider.balancePaise).toBe(12000);
+    expect(ak.summary.expectedPaise).toBe(234000); // JOD never touches AajKiKamai money
   });
 
   test('RK-02 exception: ₹1,560 verified → ₹5 lakh for ₹499, ₹1,061 to the bank, upgrade to ₹10 lakh queued', async ({ page, context }, info) => {

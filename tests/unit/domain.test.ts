@@ -12,7 +12,23 @@ import {
   type BakiState,
   type Payment,
 } from '../../server/domain/bakipay';
-import { applyReversal, seedAk, summary, validateReleaseAmount, type AkState } from '../../server/domain/aajkikamai';
+import {
+  applyEarlyRelease,
+  applyEvent,
+  checkAkInvariants,
+  destinationGroups,
+  displayStatus,
+  earlyReleaseOffer,
+  masked,
+  matchCredit,
+  nextAction,
+  platformStatusCheck,
+  seedAk,
+  summary,
+  validateReleaseAmount,
+  type AkState,
+  type Release,
+} from '../../server/domain/aajkikamai';
 import { buildDraft, caseStatus, newCase, preview, reconcile, seedJod, assertSupportedYear } from '../../server/domain/jod';
 
 const refs = { ramesh: 'r', sunita: 's', anil: 'a', kavita: 'k', amit: 'm' };
@@ -141,76 +157,137 @@ describe('BakiPay fixture arithmetic', () => {
   });
 });
 
-function release(s: AkState, amount: number) {
-  validateReleaseAmount(s, amount);
+function confirmRelease(s: AkState, amount: number) {
+  const offer = validateReleaseAmount(s, 'zomato', amount);
   s.seq.release += 1;
   const id = `REL-${s.seq.release}`;
-  s.releases[id] = { id, quoteId: 'q', amountPaise: amount, feePaise: 0, status: 'CONFIRMED', createdAt: '' };
-  s.rider.balancePaise += amount;
+  const r: Release = { id, quoteId: 'q', platform: 'zomato', payoutId: offer.payoutId, amountPaise: amount, feePaise: 0, destinationAccountId: 'A', status: 'CONFIRMED', createdAt: '' };
+  s.releases[id] = r;
+  applyEarlyRelease(s, r);
 }
+const row = (s: AkState, p: string) => s.payouts.find((x) => x.platform === p)!;
+const disp = (s: AkState, p: string) => displayStatus(s, row(s, p));
 
-describe('AajKiKamai fixture arithmetic', () => {
-  it('seeds 38 Swiggy deliveries = ₹1,480 and 22 Rapido rides = ₹860', () => {
+describe('AajKiKamai next-morning payout tracking', () => {
+  it('AK-01 at 12:05 pm IST: ₹2,340 expected, ₹1,480 confirmed received, ₹860 outstanding; 36 deliveries; per-platform windows', () => {
     const s = seedAk('normal');
     const sum = summary(s);
-    expect(sum.byPlatform).toEqual([
-      { platform: 'swiggy', count: 38, grossPaise: rs(1480), verifiedPaise: rs(1480), underReviewPaise: 0 },
-      { platform: 'rapido', count: 22, grossPaise: rs(860), verifiedPaise: rs(860), underReviewPaise: 0 },
+    expect(sum.expectedPaise).toBe(rs(2340));
+    expect(sum.confirmedPaise).toBe(rs(1480));
+    expect(sum.outstandingPaise).toBe(rs(860));
+    expect(s.rider.deliveriesToday).toBe(36);
+    expect(Object.values(s.platforms).reduce((n, p) => n + p.deliveries, 0)).toBe(36);
+    expect([disp(s, 'zomato'), disp(s, 'cg'), disp(s, 'xyz')]).toEqual(['CREDITED', 'SENT', 'OVERDUE']);
+    expect(s.payouts.map((p) => p.window.label)).toEqual(['10:00 am–11:00 am IST', '10:00 am–12:00 pm IST', '10:30 am–11:30 am IST']);
+    expect(s.payouts.map((p) => p.window.source)).toEqual(['PLATFORM', 'DEFAULT', 'PLATFORM']);
+    // every window sits inside 10 a.m.–noon IST next day
+    for (const p of s.payouts) {
+      expect(Date.parse(p.window.startAt)).toBeGreaterThanOrEqual(Date.parse('2026-11-30T10:00:00+05:30'));
+      expect(Date.parse(p.window.endAt)).toBeLessThanOrEqual(Date.parse('2026-11-30T12:00:00+05:30'));
+    }
+    const groups = destinationGroups(s);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ key: 'A', platforms: ['zomato', 'cg', 'xyz'] });
+    expect(masked(s.accounts.A)).toBe('Bank A ••4821');
+    expect(nextAction(disp(s, 'xyz'))).toBe('CHECK_STATUS');
+    expect(nextAction(disp(s, 'cg'))).toBe('WAIT_CREDIT');
+    expect(sum.attention.map((a) => a.platform)).toEqual(['xyz']);
+    // 36 deliveries whose amounts sum exactly to each platform's payout; five earlier payouts, all credited to Bank A
+    expect(s.deliveries).toHaveLength(36);
+    for (const p of s.payouts) expect(s.deliveries.filter((d) => d.platform === p.platform).reduce((n, d) => n + d.amountPaise, 0)).toBe(p.originalPaise);
+    expect(s.deliveries.every((d) => d.amountPaise > 0 && d.amountPaise % 100 === 0 && d.at < s.clock.now)).toBe(true);
+    expect(new Set(s.history.map((h) => h.date)).size).toBe(5);
+    expect(s.history.every((h) => h.accountId === 'A' && h.amountPaise > 0)).toBe(true);
+    expect(s.bankCredits.map((c) => c.classification)).toEqual(['EARNINGS_MATCHED', 'UNMATCHED', 'NOT_EARNINGS_LOAN']);
+    expect(checkAkInvariants(s)).toEqual([]);
+  });
+
+  it('AK-02 a later CG credit confirmation updates only the CG row and the summary, exactly once', () => {
+    const s = seedAk('normal');
+    const ev = { id: 'E1', type: 'CREDIT_CONFIRMED' as const, payoutId: 'PO-CG-1130', transferRef: 'UTR-CG-3011-7781', accountId: 'A' as const, amountPaise: rs(600) };
+    expect(applyEvent(s, ev)).toMatchObject({ applied: true, payoutId: 'PO-CG-1130' });
+    expect(disp(s, 'cg')).toBe('CREDITED');
+    expect(disp(s, 'xyz')).toBe('OVERDUE');
+    expect(summary(s)).toMatchObject({ confirmedPaise: rs(2080), outstandingPaise: rs(260) });
+    expect(applyEvent(s, ev)).toMatchObject({ applied: false, duplicate: true });
+    // the bank record for the same transfer arrives too: counted once
+    applyEvent(s, { id: 'E2', type: 'BANK_CREDIT', credit: { id: 'BC2', accountId: 'A', amountPaise: rs(600), ref: 'UTR-CG-3011-7781', narration: 'IMPS CG' } });
+    expect(summary(s)).toMatchObject({ confirmedPaise: rs(2080), outstandingPaise: rs(260) });
+    expect(s.bankCredits.find((c) => c.id === 'BC2')?.reason).toMatch(/Counted once/);
+    expect(checkAkInvariants(s)).toEqual([]);
+  });
+
+  it('AK-03 a same-amount loan credit in Bank B never counts; amount alone never matches', () => {
+    const s = seedAk('normal');
+    applyEvent(s, { id: 'L1', type: 'BANK_CREDIT', credit: { id: 'BCB', accountId: 'B', amountPaise: rs(600), ref: 'LOAN-DISB-2291', narration: 'LOAN DISBURSAL' } });
+    expect(disp(s, 'cg')).toBe('SENT');
+    expect(summary(s).confirmedPaise).toBe(rs(1480));
+    expect(s.bankCredits.find((c) => c.id === 'BCB')).toMatchObject({ classification: 'NOT_EARNINGS_LOAN', matchedPayoutId: undefined });
+    // same amount into Bank A with no payout reference: still not counted
+    expect(matchCredit(s, { accountId: 'A', amountPaise: rs(600), ref: 'SALARY-ADV' }).classification).toBe('UNMATCHED');
+    // right reference, wrong account
+    expect(matchCredit(s, { accountId: 'C', amountPaise: rs(600), ref: 'UTR-CG-3011-7781' }).classification).toBe('UNMATCHED');
+    // right reference and account, wrong amount
+    expect(matchCredit(s, { accountId: 'A', amountPaise: rs(599), ref: 'UTR-CG-3011-7781' }).classification).toBe('UNMATCHED');
+    expect(checkAkInvariants(s)).toEqual([]);
+  });
+
+  it('AK-04 missing destination and pending bank change show "unconfirmed"; a platform confirmation refreshes it', () => {
+    const s = seedAk('normal');
+    applyEvent(s, { id: 'D1', type: 'DESTINATION_UPDATE', platform: 'xyz', status: 'MISSING' });
+    expect(disp(s, 'xyz')).toBe('UNCONFIRMED');
+    expect(nextAction('UNCONFIRMED')).toBe('OPEN_SETTINGS');
+    expect(destinationGroups(s).map((g) => g.key)).toEqual(['A', 'unconfirmed']);
+    applyEvent(s, { id: 'D2', type: 'DESTINATION_UPDATE', platform: 'xyz', status: 'CHANGE_PENDING', pendingAccountId: 'C' });
+    expect(row(s, 'xyz').destination).toMatchObject({ status: 'CHANGE_PENDING', pendingAccountId: 'C' });
+    expect(disp(s, 'xyz')).toBe('UNCONFIRMED');
+    applyEvent(s, { id: 'D3', type: 'DESTINATION_UPDATE', platform: 'xyz', status: 'VERIFIED', accountId: 'A' });
+    expect(disp(s, 'xyz')).toBe('OVERDUE');
+    expect(destinationGroups(s).map((g) => g.key)).toEqual(['A']);
+    // a dispatched payout keeps the destination it was sent to
+    applyEvent(s, { id: 'D4', type: 'DESTINATION_UPDATE', platform: 'cg', status: 'MISSING' });
+    expect(disp(s, 'cg')).toBe('SENT');
+  });
+
+  it('AK-05 a different registered account gets its own row group', () => {
+    const s = seedAk('normal');
+    applyEvent(s, { id: 'C1', type: 'DESTINATION_UPDATE', platform: 'xyz', status: 'VERIFIED', accountId: 'C' });
+    const g = destinationGroups(s);
+    expect(g.map((x) => [x.key, x.platforms])).toEqual([
+      ['A', ['zomato', 'cg']],
+      ['C', ['xyz']],
     ]);
-    expect(new Set(s.earnings.map((e) => e.id)).size).toBe(60);
-    expect(s.earnings.every((e) => e.amountPaise > 0 && e.amountPaise % 100 === 0)).toBe(true);
   });
 
-  it('AK-01 max release ₹2,106, ₹234 retained, demo balance ₹2,226', () => {
+  it('AK-06 overdue prompts a check, never a failure; statuses never move backwards', () => {
     const s = seedAk('normal');
-    const sum = summary(s);
-    expect(sum.verifiedPaise).toBe(rs(2340));
-    expect(sum.availablePaise).toBe(rs(2106));
-    expect(sum.outsideCapPaise).toBe(rs(234));
-    release(s, rs(2106));
-    const after = summary(s);
-    expect(after.availablePaise).toBe(0);
-    expect(after.retainedForSettlementPaise).toBe(rs(234));
-    expect(s.rider.balancePaise).toBe(rs(2226));
+    expect(platformStatusCheck(s, row(s, 'xyz'))).toMatchObject({ result: 'PROCESSING' });
+    expect(platformStatusCheck(s, row(s, 'xyz')).note).toMatch(/not failed/);
+    applyEvent(s, { id: 'S1', type: 'PAYOUT_SENT', payoutId: 'PO-XYZ-1130', transferRef: 'UTR-X' });
+    expect(disp(s, 'xyz')).toBe('SENT');
+    expect(applyEvent(s, { id: 'S2', type: 'PAYOUT_SENT', payoutId: 'PO-ZOMATO-1130', transferRef: 'UTR-Z2' })).toMatchObject({ applied: false });
+    expect(disp(s, 'zomato')).toBe('CREDITED');
   });
 
-  it('AK-02 ₹1,500 release leaves ₹606 available, ₹840 remaining verified incl. ₹234 outside the cap', () => {
-    const s = seedAk('normal');
-    release(s, rs(1500));
-    const sum = summary(s);
-    expect(sum.availablePaise).toBe(rs(606));
-    expect(sum.remainingVerifiedPaise).toBe(rs(840));
-    expect(sum.outsideCapPaise).toBe(rs(234));
-    expect(sum.retainedForSettlementPaise).toBe(rs(234));
-  });
-
-  it('AK-03 reversed ₹45: verified ₹2,295, release ₹2,065, retained ₹230, demo balance ₹2,185', () => {
+  it('AK-07 tonight: only Zomato offers early release; confirmed ₹1,000 → Zomato tomorrow ₹480, CG ₹600, XYZ ₹260, total ₹1,340', () => {
     const s = seedAk('reversed');
-    const sum = summary(s);
-    expect(sum.grossPaise).toBe(rs(2340));
-    expect(sum.verifiedPaise).toBe(rs(2295));
-    expect(sum.underReviewPaise).toBe(rs(45));
-    expect(sum.availablePaise).toBe(rs(2065));
-    release(s, rs(2065));
-    expect(summary(s).retainedForSettlementPaise).toBe(rs(230));
-    expect(s.rider.balancePaise).toBe(rs(2185));
+    expect(s.scenario).toBe('tonight');
+    expect(s.payouts.every((p) => displayStatus(s, p) === 'EXPECTED')).toBe(true);
+    const offer = earlyReleaseOffer(s)!;
+    expect(offer).toMatchObject({ platform: 'zomato', maxPaise: rs(1332), expectedPaise: rs(1480) });
+    expect(() => validateReleaseAmount(s, 'cg', rs(100))).toThrow(/does not offer/);
+    expect(() => validateReleaseAmount(s, 'zomato', rs(1333))).toThrow(/more than/);
+    expect(() => validateReleaseAmount(s, 'zomato', 100050)).toThrow(/whole rupee/);
+    expect(summary(s).expectedPaise).toBe(rs(2340)); // nothing deducted before confirmation
+    confirmRelease(s, rs(1000));
+    expect(s.payouts.map((p) => p.expectedPaise)).toEqual([rs(480), rs(600), rs(260)]);
+    expect(summary(s)).toMatchObject({ expectedPaise: rs(1340), earlyReleasedPaise: rs(1000), originalExpectedPaise: rs(2340) });
+    expect(earlyReleaseOffer(s)).toBeNull(); // one release per payout
+    expect(checkAkInvariants(s)).toEqual([]);
   });
 
-  it('rejects amounts above the cap and fractions', () => {
-    const s = seedAk('normal');
-    expect(() => validateReleaseAmount(s, rs(2107))).toThrow(/more than/);
-    expect(() => validateReleaseAmount(s, 150050)).toThrow(/whole rupee/);
-  });
-
-  it('AK-05 reversal after a confirmed max release keeps the receipt, opens finance review, never goes negative', () => {
-    const s = seedAk('normal');
-    release(s, rs(2106));
-    const { exception } = applyReversal(s, 'SW-4821', 'now');
-    expect(exception?.overReleasedPaise).toBe(rs(41));
-    const sum = summary(s);
-    expect(sum.availablePaise).toBe(0);
-    expect(s.rider.balancePaise).toBe(rs(2226));
-    expect(sum.underReviewPaise).toBe(rs(45));
+  it('the morning scenario offers no early release', () => {
+    expect(earlyReleaseOffer(seedAk('normal'))).toBeNull();
   });
 });
 

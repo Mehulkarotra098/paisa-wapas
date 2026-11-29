@@ -23,8 +23,8 @@ export const SCENES: Record<SceneKey, { module: 'bakipay' | 'aajkikamai' | 'jod'
 export const BEATS: Record<BeatKey, { scene: SceneKey; endpoint: string; targetSeconds: number | null }> = {
   'bakipay-normal': { scene: 'bakipay', endpoint: "Ramesh's confirmed receipt is shown", targetSeconds: 22 },
   'bakipay-exception': { scene: 'bakipay', endpoint: "Sunita's confirmed receipt after the shop's correction", targetSeconds: null },
-  'ak-normal': { scene: 'ak-normal', endpoint: 'Confirmed release receipt', targetSeconds: 8 },
-  'ak-reversed': { scene: 'ak-reversed', endpoint: 'Confirmed release receipt with the ₹45 hold shown', targetSeconds: null },
+  'ak-normal': { scene: 'ak-normal', endpoint: 'Outstanding payout identified with its bank destination (the row that needs attention is opened)', targetSeconds: 8 },
+  'ak-reversed': { scene: 'ak-reversed', endpoint: 'Early release receipt with the revised amount due tomorrow', targetSeconds: null },
   'jod-normal': { scene: 'jod-normal', endpoint: 'Review-ready draft generated from the same records', targetSeconds: 240 },
   'jod-mismatch': { scene: 'jod-mismatch', endpoint: 'Review-ready draft generated with the mismatch acknowledged', targetSeconds: null },
 };

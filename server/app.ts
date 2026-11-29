@@ -135,7 +135,7 @@ export function createApp(opts: AppOptions) {
       demo.requireOwner(req.session, run);
       const action = req.body?.action;
       if (action === 'ramesh-balance-change' && run.scene === 'bakipay') await baki.injectBalanceChange(ctx, run.id);
-      else if (action === 'reverse-4821' && run.scene === 'ak-normal') await ak.injectReversal(ctx, run.id);
+      else if (typeof action === 'string' && ak.AK_INJECT_KEYS.includes(action) && run.scene.startsWith('ak-')) return { ok: true, action, result: await ak.injectAk(ctx, run.id, action) };
       else if (action === 'zomato-26as-update' && run.scene === 'jod-mismatch') await jod.injectZomatoUpdate(ctx, run.id);
       else throw new AppError('BAD_REQUEST', 400, 'That control does not apply to this scene.');
       return { ok: true, action };
@@ -193,6 +193,9 @@ export function createApp(opts: AppOptions) {
 
   /* ---- AajKiKamai ---- */
   api.get('/runs/:runId/aajkikamai', wrap((req) => ak.riderView(ctx, req.session, req.params.runId)));
+  api.post('/runs/:runId/aajkikamai/payouts/:id/open', wrap((req) => ak.openPayout(ctx, req.session, req.params.runId, req.params.id)));
+  api.post('/runs/:runId/aajkikamai/payouts/:id/check', wrap((req) => ak.checkPayoutStatus(ctx, req.session, req.params.runId, req.params.id)));
+  api.post('/runs/:runId/aajkikamai/payouts/:id/refresh-destination', wrap((req) => ak.refreshDestination(ctx, req.session, req.params.runId, req.params.id)));
   api.post('/runs/:runId/aajkikamai/quotes', wrap((req, res) => (res.status(201), ak.createReleaseQuote(ctx, req.session, req.params.runId, req.body ?? {}))));
   api.post(
     '/runs/:runId/aajkikamai/releases/confirm',
@@ -203,8 +206,6 @@ export function createApp(opts: AppOptions) {
     }),
   );
   api.get('/runs/:runId/aajkikamai/releases/:id', wrap((req) => ak.getRelease(ctx, req.session, req.params.runId, req.params.id)));
-  api.post('/runs/:runId/aajkikamai/spend', wrap((req, res) => (res.status(201), ak.spend(ctx, req.session, req.params.runId, req.body ?? {}))));
-  api.post('/runs/:runId/aajkikamai/disputes', wrap((req, res) => (res.status(201), ak.createRiderDispute(ctx, req.session, req.params.runId, req.body ?? {}))));
 
   /* ---- JOD ---- */
   api.get('/runs/:runId/jod', wrap((req) => jod.jodView(ctx, req.session, req.params.runId)));

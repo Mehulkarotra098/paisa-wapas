@@ -1,0 +1,412 @@
+/* ak-next-morning: AajKiKamai payout tracking. Namespaced under .ak; uses the shared colour tokens only. */
+.ak {
+  --ak-row-pad: 14px;
+}
+.ak .ak-h2 {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  margin: 0;
+}
+
+/* summary: first thing on a phone */
+.ak .ak-summary {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow);
+  padding: var(--s5);
+  display: grid;
+  gap: var(--s4);
+}
+.ak .ak-sum-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  margin: 0;
+}
+.ak .ak-sum-cell {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 2px;
+  min-width: 0;
+}
+.ak .ak-sum-cell + .ak-sum-cell {
+  border-left: 1px solid var(--divider);
+  padding-left: var(--s3);
+}
+.ak .ak-sum-cell dt {
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.ak .ak-sum-cell dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.ak .ak-sum-amount {
+  font-size: clamp(1.2rem, 0.6rem + 2.6vw, 2.1rem);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.ak .ak-sum-in .ak-sum-amount {
+  color: var(--ok-fg);
+}
+.ak .ak-sum-out .ak-sum-amount {
+  color: var(--navy);
+}
+.ak .ak-sum-was {
+  font-size: 0.8rem;
+  color: var(--text-2);
+  text-decoration: line-through;
+  font-variant-numeric: tabular-nums;
+}
+.ak .ak-dest-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ak .ak-dest-lines li,
+.ak .ak-attn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ak .ak-dest-lines li svg,
+.ak .ak-attn svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.ak .ak-dest-lines li {
+  color: var(--navy);
+}
+.ak .ak-dest-warn {
+  color: var(--warn-fg) !important;
+}
+.ak .ak-attn {
+  border-top: 1px solid var(--divider);
+  padding-top: var(--s3);
+  color: var(--text-2);
+}
+.ak .ak-attn.has-attn {
+  color: var(--warn-fg);
+}
+
+/* platform rows grouped by confirmed destination */
+.ak .ak-group {
+  display: grid;
+  gap: var(--s2);
+}
+.ak .ak-group-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--navy);
+}
+.ak .ak-group.is-unconfirmed .ak-group-h {
+  color: var(--warn-fg);
+}
+.ak .ak-group-acct {
+  font-weight: 750;
+}
+.ak .ak-group-sub {
+  flex-basis: 100%;
+  padding-left: 26px;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.ak .ak-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.ak .ak-row + .ak-row {
+  border-top: 1px solid var(--divider);
+}
+.ak .ak-row.is-attn {
+  box-shadow: inset 4px 0 0 var(--warn-line);
+}
+.ak .ak-row-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: var(--ak-row-pad) var(--s4);
+  cursor: pointer;
+  min-height: 64px;
+}
+.ak .ak-row-btn:hover {
+  background: var(--evidence);
+}
+.ak .ak-row-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.ak .ak-row-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 20px;
+  align-items: center;
+  gap: var(--s3);
+}
+.ak .ak-row-name {
+  display: grid;
+  min-width: 0;
+}
+.ak .ak-row-name strong {
+  font-size: 1.05rem;
+}
+.ak .ak-row-sub {
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+.ak .ak-row-amt {
+  display: grid;
+  justify-items: end;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.ak .ak-chev {
+  color: var(--text-2);
+  transition: transform var(--t-fast);
+}
+.ak .ak-chev.is-open {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ak .ak-chev {
+    transition: none;
+  }
+}
+
+/* status chips: icon + words, never colour alone */
+.ak .ak-chip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  justify-self: start;
+  max-width: 100%;
+  border-radius: 10px;
+  padding: 4px 10px 4px 8px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1.35;
+  border: 1px solid transparent;
+}
+.ak .ak-chip svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.ak .ak-chip-credited {
+  color: var(--ok-fg);
+  background: var(--ok-bg);
+}
+.ak .ak-chip-sent {
+  color: var(--info-fg);
+  background: var(--info-bg);
+}
+.ak .ak-chip-expected {
+  color: var(--text-2);
+  background: var(--evidence);
+}
+.ak .ak-chip-overdue,
+.ak .ak-chip-unconfirmed {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+
+.ak .ak-detail {
+  padding: 0 var(--s4) var(--s4);
+  display: grid;
+  gap: var(--s3);
+}
+.ak .ak-kv {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+.ak .ak-kv dt {
+  color: var(--text-2);
+}
+.ak .ak-kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ak .ak-mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+.ak .ak-next {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+  background: var(--evidence);
+  border-radius: 12px;
+  padding: var(--s3) var(--s4);
+}
+.ak .ak-next p {
+  margin: 0;
+}
+.ak .ak-next-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.ak .ak-check-note,
+.ak-check-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--navy);
+  background: var(--info-bg);
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+/* optional early release */
+.ak .ak-tonight {
+  display: grid;
+  gap: var(--s3);
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow);
+  padding: var(--s5);
+}
+.ak .ak-tonight p {
+  margin: 0;
+}
+.ak .ak-optional {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+}
+.ak .ak-tomorrow s {
+  text-decoration-thickness: 1px;
+}
+@media (max-width: 359px) {
+  .ak .ak-sum-grid {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ak .ak-sum-cell + .ak-sum-cell {
+    border-left: 0;
+    padding-left: 0;
+  }
+}
+@media (max-width: 480px) {
+  .ak .ak-summary {
+    padding: var(--s4);
+  }
+}
+
+/* deliveries, bank lines, history */
+.ak .ak-trips {
+  display: grid;
+  gap: var(--s2);
+}
+.ak .ak-trips-btn {
+  justify-self: start;
+  padding-left: 0;
+}
+.ak .ak-trips-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--divider);
+  border-radius: 10px;
+}
+.ak .ak-trips-wrap:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.ak .ak-trips-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.ak .ak-trips-table th,
+.ak .ak-trips-table td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--divider);
+  white-space: nowrap;
+}
+.ak .ak-trips-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--text-2);
+  font-weight: 600;
+}
+.ak .ak-trips-table tfoot th,
+.ak .ak-trips-table tfoot td {
+  border-bottom: 0;
+  font-weight: 700;
+}
+.ak .ak-trips-table .r {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ak .ak-bank,
+.ak .ak-history {
+  display: grid;
+  gap: var(--s2);
+}
+.ak .ak-bank-list,
+.ak .ak-hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-radius: var(--r-panel);
+  overflow: hidden;
+}
+.ak .ak-bank-list li,
+.ak .ak-hist-list li {
+  display: grid;
+  gap: 4px;
+  padding: var(--s3) var(--s4);
+  overflow-wrap: anywhere;
+}
+.ak .ak-bank-list li + li,
+.ak .ak-hist-list li + li {
+  border-top: 1px solid var(--divider);
+}
+.ak .ak-bank-top,
+.ak .ak-hist-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+.ak .ak-bank-acct {
+  font-weight: 600;
+}
+.ak .ak-bank-list li.is-not .ak-bank-top {
+  color: var(--text-2);
+}

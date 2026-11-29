@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { chromiumPath } from './pw-browser.mjs';
 
-const PORT = 4175;
+const PORT = Number(process.env.PW_SCREENS_PORT ?? 4175);
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = 'docs/screens/matrix';
 const DB = 'data/screens.demo.db';
@@ -82,13 +82,16 @@ for (const size of SIZES) {
   await snap('bk-sunita-dispute', `/bakipay/checkout/${ref('sunita')}`);
   await snap('bk-merchant', `/bakipay/merchant?run=${run('bakipay')}`);
   await snap('ak-normal', `/aajkikamai?run=${run('ak-normal')}`);
-  await snap('ak-review', `/aajkikamai?run=${run('ak-normal')}`, async () => {
-    await page.getByRole('button', { name: 'Release a different amount' }).click();
-    await page.getByRole('button', { name: /₹1,500 · bike repair/ }).click();
-    await page.getByRole('button', { name: 'Review release' }).click();
-    await page.getByRole('heading', { name: 'Review release' }).waitFor();
+  await snap('ak-row', `/aajkikamai?run=${run('ak-normal')}`, async () => {
+    await page.getByRole('button', { name: /^XYZ/ }).click();
+    await page.getByRole('button', { name: 'Check payout status', exact: true }).waitFor();
   });
-  await snap('ak-reversed', `/aajkikamai?run=${run('ak-reversed')}`);
+  await snap('ak-tonight', `/aajkikamai?run=${run('ak-reversed')}`);
+  await snap('ak-review', `/aajkikamai?run=${run('ak-reversed')}`, async () => {
+    await page.getByRole('button', { name: '₹1,000', exact: true }).click();
+    await page.getByRole('button', { name: 'Review release' }).click();
+    await page.getByRole('heading', { name: 'Review early release' }).waitFor();
+  });
   // JOD mismatch review with rows confirmed
   const jm = run('jod-mismatch');
   const c1 = await post(`/runs/${jm}/jod/cases`, { fy: '2025-26' });
@@ -109,7 +112,7 @@ for (const size of SIZES) {
   if (size.name === '1440x900') await snap('split', `/demo/split?run=${run('bakipay')}&ref=${ref('kavita')}`);
   if (['768', '1440x900', '1440x626'].includes(size.name)) {
     await snap('stage-bakipay', '/stage');
-    await snap('stage-ak', '/stage?tab=aajkikamai&case=exception');
+    await snap('stage-ak', '/stage?tab=aajkikamai');
     await snap('stage-jod', '/stage?tab=jod');
     await snap('stage-result', '/stage?tab=result');
   }
