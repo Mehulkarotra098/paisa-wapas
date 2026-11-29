@@ -1750,6 +1750,7 @@ s.money {
   border-style: dashed;
   border-color: var(--warn-line);
 }
+<<<<<<< HEAD
 
 /* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
    content instead of docking, so it never covers the key amount */
@@ -1876,3 +1877,42 @@ s.money {
   background: #fff;
   color: var(--navy);
 }
+=======
+
+/* very short viewports (stage phone frames on a 626 px laptop, 200% zoom): the confirm bar flows with the
+   content instead of docking, so it never covers the key amount */
+@media (max-height: 520px) {
+  .action-bar.sticky-mobile {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+}
+
+/* ---------- Raksha ---------- */
+.raksha-card {
+  border-color: var(--gold);
+}
+.raksha-line {
+  background: var(--orange-tint);
+  border-radius: 16px 16px 16px 4px;
+  padding: 12px 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.raksha-covered {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--navy);
+}
+.raksha-covered svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+>>>>>>> raksha

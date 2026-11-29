@@ -91,6 +91,32 @@ export interface TaxCase {
   postSubmissionNotice?: string;
   followUps: FollowUp[];
   createdAt: string;
+  raksha?: RakshaCover;
+}
+
+/* ---------------- Raksha: the refund becomes cover (demo insurer, pricing hypotheses) ---------------- */
+export interface RakshaNominee {
+  name: string;
+  relation: string;
+  phoneMasked: string;
+}
+export interface RakshaUpgrade {
+  coverPaise: Paise;
+  extraPremiumPaise: Paise;
+  extraToBankPaise: Paise;
+  trigger: string;
+}
+export interface RakshaOffer {
+  plan: '10L' | '5L';
+  coverPaise: Paise;
+  premiumPaise: Paise;
+  toBankPaise: Paise;
+  estimatePaise: Paise;
+  upgradeQueued: RakshaUpgrade | null;
+  nominee: RakshaNominee;
+}
+export interface RakshaCover extends RakshaOffer {
+  at: string;
 }
 export interface JodState {
   scenario: 'normal' | 'mismatch';
@@ -399,5 +425,51 @@ export function preview(s: JodState, c: TaxCase) {
     unmatchedCreditsPaise: r.unmatchedCreditsPaise,
     grossIfSeparatePaise: r.statementGrossPaise + r.incentiveCandidatePaise,
     grossIfIncludedPaise: r.statementGrossPaise,
+  };
+}
+
+/** Synthetic nominee, registered once during JOD setup (sample). */
+export const RAKSHA_NOMINEE: RakshaNominee = { name: 'Ammi', relation: 'mother', phoneMasked: '+91 XXXXX•••21' };
+const COVER_10L = rs(1000000);
+const COVER_5L = rs(500000);
+const PREMIUM_10L = rs(999);
+const PREMIUM_5L = rs(499);
+
+/**
+ * Raksha offer, computed in code from the submitted draft. Only after the demo e-verification.
+ * Premiums are pricing hypotheses anchored on published tiers; the insurer is mocked.
+ * The unmatched credit is never auto-claimed, so the 5L → 10L upgrade is only ever shown as queued.
+ */
+export function rakshaOffer(c: TaxCase): RakshaOffer | null {
+  if (!c.verification || !c.draft) return null;
+  const estimate = c.draft.estimatedRefundPaise;
+  const unmatched = c.draft.unmatchedCreditsPaise;
+  if (unmatched > 0) {
+    if (estimate < PREMIUM_5L) return null;
+    return {
+      plan: '5L',
+      coverPaise: COVER_5L,
+      premiumPaise: PREMIUM_5L,
+      toBankPaise: estimate - PREMIUM_5L,
+      estimatePaise: estimate,
+      upgradeQueued: {
+        coverPaise: COVER_10L,
+        // top-up = ₹999 − ₹499 = ₹500 from the queued refund; the rest of the ₹2,400 would go to the bank
+        extraPremiumPaise: PREMIUM_10L - PREMIUM_5L,
+        extraToBankPaise: Math.max(0, unmatched - (PREMIUM_10L - PREMIUM_5L)),
+        trigger: 'when the ₹2,400 is confirmed and claimed',
+      },
+      nominee: RAKSHA_NOMINEE,
+    };
+  }
+  if (estimate < PREMIUM_10L) return null;
+  return {
+    plan: '10L',
+    coverPaise: COVER_10L,
+    premiumPaise: PREMIUM_10L,
+    toBankPaise: estimate - PREMIUM_10L,
+    estimatePaise: estimate,
+    upgradeQueued: null,
+    nominee: RAKSHA_NOMINEE,
   };
 }
