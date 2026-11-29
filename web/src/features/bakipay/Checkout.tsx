@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import QRCode from 'qrcode';
 import { parseWholeRupees } from '../../../../shared/money';
 import { ApiError, get, newKey, post } from '../../lib/api';
 import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
@@ -20,6 +19,8 @@ import {
 } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
 import { AILine } from '../../components/ailine';
+import { Avatar, StatusChip, VerifiedTick } from '../../components/kit';
+import { LiveQr } from '../../components/LiveQr';
 import type { CashReport, Checkout, Payment, Quote } from './types';
 import { CashCard, CashReportForm, NoticeList } from './cash';
 import type { Key } from '../../locales/en';
@@ -33,7 +34,7 @@ export function CheckoutPage() {
   const { t, locale } = useI18n();
   const res = useResource(() => get<Checkout>(`/checkouts/${checkoutRef}`), [checkoutRef]);
   const co = res.data;
-  useRunStream(co?.runId, res.reload);
+  useRunStream(co && !co.personaRequired ? co.runId : null, res.reload);
 
   const [scanned, setScanned] = useState(!isEmbedded);
   const [step, setStep] = useState<'bill' | 'review' | 'result'>('bill');
@@ -211,15 +212,26 @@ export function CheckoutPage() {
     return (
       <AppShell module="BakiPay" persona={t('baki.personaUnknown')}>
         <div className="page page-narrow stack">
-          <PageHeading ref={headRef} eyebrow={co.merchant.name} sub={t('baki.billRef', { invoice: co.invoiceNo })}>
-            {t('baki.whoPays')}
-          </PageHeading>
-          <Notice tone="info" title={t('baki.gateTitle')}>
-            <p>{t('baki.gateBody')}</p>
-          </Notice>
-          <button type="button" className="btn btn-primary btn-block" onClick={choosePersona} disabled={busy !== null}>
-            {t('baki.continueAs', { name: co.personaOption.name })}
-          </button>
+          <PageHeading ref={headRef}>{t('baki.whoPays')}</PageHeading>
+          <section className="pay-sheet gate-sheet">
+            <div className="pay-merchant">
+              <Avatar name={co.merchant.name} size={44} tone="navy" />
+              <div className="pay-merchant-text">
+                <span className="pay-merchant-name">
+                  {co.merchant.name}
+                  <VerifiedTick label={t('kit.verified')} />
+                </span>
+                <span className="pay-merchant-sub">{t('baki.billRef', { invoice: co.invoiceNo })}</span>
+              </div>
+            </div>
+            <Notice tone="info" icon="lock" title={t('baki.gateTitle')}>
+              <p>{t('baki.gateBody')}</p>
+            </Notice>
+            <button type="button" className="btn btn-primary btn-block btn-lg" onClick={choosePersona} disabled={busy !== null}>
+              {busy === 'persona' && <span className="spinner" aria-hidden="true" />}
+              {t('baki.continueAs', { name: co.personaOption.name })}
+            </button>
+          </section>
           <InlineError error={err} />
         </div>
       </AppShell>
@@ -233,8 +245,9 @@ export function CheckoutPage() {
           <PageHeading ref={headRef} eyebrow={co.merchant.name}>
             {t('baki.scanTitle')}
           </PageHeading>
-          <ScanQr value={`${location.origin}/bakipay/checkout/${co.checkoutRef}`} />
-          <p className="small cash-ref">{`${location.host}/bakipay/checkout/${co.checkoutRef}`}</p>
+          <div className="scan-sheet">
+            <LiveQr checkoutRef={co.checkoutRef} size="lg" showCopy={false} />
+          </div>
           <p className="small muted">{t('baki.scanHint')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={() => setScanned(true)}>
             <Icon name="qr" size={18} /> {t('console.simulateScan')}
@@ -271,7 +284,7 @@ export function CheckoutPage() {
       <div className={`page page-narrow stack ${step !== 'result' ? 'has-action-bar' : ''}`}>
         {step === 'bill' && (
           <>
-            <PageHeading ref={headRef} eyebrow={co.merchant.name} sub={t('baki.billRef', { invoice: co.invoiceNo })}>
+            <PageHeading ref={headRef} eyebrow={t('baki.billRef', { invoice: co.invoiceNo })}>
               {t('baki.title')}
             </PageHeading>
 
@@ -280,49 +293,69 @@ export function CheckoutPage() {
                 <Icon name="checkCircle" size={18} /> {t('baki.lastReceipt', { amount: inr(lastConfirmed.amountPaise), id: lastConfirmed.receiptId })}
               </p>
             )}
-            <section className="panel stack" aria-labelledby="bal-h">
+            <section className="pay-sheet bill-sheet" aria-labelledby="bal-h">
               <h2 id="bal-h" className="sr-only">
                 {t('baki.balanceHeading')}
               </h2>
-              <div className="cash-balance">
-                <div className="cash-balance-row">
-                  <span className="label">{t('cash.dueNow')}</span>
-                  <Money paise={co.balance.dueNowPaise} className="cash-due" strong />
+              <div className="pay-merchant">
+                <Avatar name={co.merchant.name} size={44} tone="navy" />
+                <div className="pay-merchant-text">
+                  <span className="pay-merchant-name">
+                    {co.merchant.name}
+                    <VerifiedTick label={t('kit.verified')} />
+                  </span>
+                  <span className="pay-merchant-sub">{t('baki.payingAs', { name: co.customer.name })}</span>
                 </div>
+              </div>
+              <div className="cash-balance pay-amount">
+                <span className="pay-amount-label">{t('cash.dueNow')}</span>
+                <Money paise={co.balance.dueNowPaise} className="cash-due pay-amount-value" strong />
                 {co.balance.cashAwaitingPaise > 0 && (
-                  <>
-                    <div className="cash-balance-row">
-                      <span className="label">
-                        <Icon name="clock" size={16} /> {t('cash.awaiting')}
-                      </span>
-                      <Money paise={co.balance.cashAwaitingPaise} className="cash-awaiting-amount" />
-                    </div>
+                  <div className="pay-awaiting">
+                    <StatusChip tone="warn" icon="clock">
+                      {t('cash.awaiting')} · <Money paise={co.balance.cashAwaitingPaise} className="cash-awaiting-amount" />
+                    </StatusChip>
                     <p className="small muted">{t('cash.leftIfConfirmed', { amount: co.balance.leftIfConfirmedPaise })}</p>
-                  </>
+                  </div>
                 )}
               </div>
-              <div className="spread">
-                <span className="label">{t('baki.aaj')}</span>
-                <Money paise={L.openCurrentPaise} className="choice-amount" strong />
-              </div>
-              <div className="spread" style={{ alignItems: 'flex-end' }}>
-                <span className="label">{t('baki.baki')}</span>
-                <span className="stack-sm" style={{ alignItems: 'flex-end', gap: 0 }}>
-                  {struck && (
-                    <s className="money muted" aria-label={t('baki.wasAria', { amount: inr(struck.oldBeforePaise) })}>
-                      {inr(struck.oldBeforePaise)}
-                    </s>
-                  )}
-                  <Money paise={L.openOldPaise} className="hero-amount" strong />
-                </span>
+              <div className="bill-lines">
+                <div className="bill-line">
+                  <span className="bill-line-label">
+                    <span className="bill-dot bill-dot-today" aria-hidden="true" />
+                    {t('baki.aaj')}
+                  </span>
+                  <Money paise={L.openCurrentPaise} strong />
+                </div>
+                <div className="bill-line">
+                  <span className="bill-line-label">
+                    <span className="bill-dot bill-dot-old" aria-hidden="true" />
+                    {t('baki.baki')}
+                  </span>
+                  <span className="bill-line-amt">
+                    {struck && (
+                      <s className="money muted" aria-label={t('baki.wasAria', { amount: inr(struck.oldBeforePaise) })}>
+                        {inr(struck.oldBeforePaise)}
+                      </s>
+                    )}
+                    <Money paise={L.openOldPaise} strong />
+                  </span>
+                </div>
+                {L.totalPaise > 0 && (
+                  <div className="bill-bar" aria-hidden="true">
+                    <span className="bill-bar-today" style={{ width: `${(L.openCurrentPaise / L.totalPaise) * 100}%` }} />
+                    <span className="bill-bar-old" style={{ width: `${(L.openOldPaise / L.totalPaise) * 100}%` }} />
+                  </div>
+                )}
               </div>
               {L.old.length > 0 && (
-                <div>
-                  <button type="button" className="btn btn-quiet btn-sm" aria-expanded={showItems} aria-controls="old-items" onClick={() => setShowItems((v) => !v)} style={{ paddingLeft: 0 }}>
+                <div className="bill-items">
+                  <button type="button" className="bill-items-btn" aria-expanded={showItems} aria-controls="old-items" onClick={() => setShowItems((v) => !v)}>
+                    <Icon name="doc" size={16} />
                     {showItems ? t('baki.hideItems') : t('baki.showItems')}
                   </button>
                   {showItems && (
-                    <table className="data" id="old-items">
+                    <table className="data bill-table" id="old-items">
                       <caption className="sr-only">{t('baki.itemsCaption')}</caption>
                       <thead>
                         <tr>
@@ -358,6 +391,15 @@ export function CheckoutPage() {
                   )}
                 </div>
               )}
+              <div className="pay-method">
+                <span className="pay-method-icon" aria-hidden="true">
+                  <Icon name="lock" size={18} />
+                </span>
+                <span className="pay-method-text">
+                  <span className="pay-method-label">{t('baki.methodLabel')}</span>
+                  <span className="pay-method-detail">{t('baki.methodDetail')}</span>
+                </span>
+              </div>
             </section>
 
             <div aria-live="polite" className="sr-only">
@@ -425,7 +467,7 @@ export function CheckoutPage() {
                   />
 
                   <div className="action-bar sticky-mobile">
-                    <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} aria-busy={busy === 'suggested'} onClick={() => payNow('suggested', sug.choice, sug.choice === 'PARTIAL' ? sug.amountPaise : undefined)}>
+                    <button type="button" className="btn btn-primary btn-block btn-lg" disabled={busy !== null} aria-busy={busy === 'suggested'} onClick={() => payNow('suggested', sug.choice, sug.choice === 'PARTIAL' ? sug.amountPaise : undefined)}>
                       {busy === 'suggested' ? <span className="spinner" aria-hidden="true" /> : null}
                       {t('baki.payAmount', { amount: inr(sug.amountPaise) })}
                     </button>
@@ -436,7 +478,7 @@ export function CheckoutPage() {
                     </p>
                   </div>
 
-                  <div className="link-row">
+                  <div className="link-row opt-row">
                     {sug.choice !== 'TODAY' && co.options.today.available && (
                       <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => payNow('today', 'TODAY')}>
                         {t('baki.payTodayOnly', { amount: inr(L.openCurrentPaise) })}
@@ -522,10 +564,20 @@ export function CheckoutPage() {
                 </Notice>
               </div>
             )}
-            <section className="panel stack" aria-label={t('baki.reviewTitle')}>
-              <div className="spread">
-                <span className="label">{t('baki.youPay')}</span>
-                <Money paise={quote.amountPaise} className="hero-amount" strong />
+            <section className="pay-sheet stack" aria-label={t('baki.reviewTitle')}>
+              <div className="pay-merchant">
+                <Avatar name={co.merchant.name} size={44} tone="navy" />
+                <div className="pay-merchant-text">
+                  <span className="pay-merchant-name">
+                    {co.merchant.name}
+                    <VerifiedTick label={t('kit.verified')} />
+                  </span>
+                  <span className="pay-merchant-sub">{t('baki.payingAs', { name: co.customer.name })}</span>
+                </div>
+              </div>
+              <div className="pay-amount">
+                <span className="pay-amount-label">{t('baki.youPay')}</span>
+                <Money paise={quote.amountPaise} className="pay-amount-value" strong />
               </div>
               <dl className="kv">
                 <dt>{t('baki.to')}</dt>
@@ -580,7 +632,7 @@ export function CheckoutPage() {
             </section>
             <InlineError error={err} />
             <div className="action-bar sticky-mobile">
-              <button type="button" className="btn btn-primary btn-block" onClick={confirmReviewed} disabled={busy !== null}>
+              <button type="button" className="btn btn-primary btn-block btn-lg" onClick={confirmReviewed} disabled={busy !== null}>
                 {busy === 'confirm' ? <span className="spinner" aria-hidden="true" /> : <Icon name="lock" size={18} />}
                 <span>{t('baki.payAmount', { amount: inr(quote.amountPaise) })}</span>
               </button>
@@ -595,19 +647,6 @@ export function CheckoutPage() {
       </div>
     </AppShell>
   );
-}
-
-function ScanQr({ value }: { value: string }) {
-  const { t } = useI18n();
-  const [svg, setSvg] = useState('');
-  useEffect(() => {
-    const css = getComputedStyle(document.documentElement);
-    const dark = css.getPropertyValue('--navy').trim() || 'black';
-    QRCode.toString(value, { type: 'svg', margin: 2, errorCorrectionLevel: 'M', color: { dark, light: '#ffffffff' } })
-      .then(setSvg)
-      .catch(() => setSvg(''));
-  }, [value]);
-  return <div className="qr-big" role="img" aria-label={t('console.qrAria')} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 function ResultView({ co, p, headRef, onStartOver }: { co: Loaded; p: Payment; headRef: React.Ref<HTMLHeadingElement>; onStartOver: () => void }) {
@@ -637,7 +676,10 @@ function ResultView({ co, p, headRef, onStartOver }: { co: Loaded; p: Payment; h
                 </dd>
               </dl>
               <p className="soundbox-line">
-                <Icon name="speaker" size={18} /> {t('baki.soundboxLine', { amount: inr(p.amountPaise) })}
+                <span className="soundbox-line-icon" aria-hidden="true">
+                  <Icon name="speaker" size={16} />
+                </span>
+                {t('baki.soundboxLine', { amount: inr(p.amountPaise) })}
               </p>
             </>
           }

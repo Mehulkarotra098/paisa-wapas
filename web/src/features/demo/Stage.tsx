@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, get, post } from '../../lib/api';
 import { safeStorage, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
@@ -84,6 +84,11 @@ export function StagePage() {
   const setTab = (next: Tab, nextVariant = variant) => setSp({ tab: next, ...(nextVariant ? { case: 'exception' } : {}) });
   const tryIt = useTryIt();
   const tabs = TABS.filter((x) => x !== 'result' || presenter);
+  // phones: one view at a time (customer or shop, app or "about this scene"); a new tab starts on the first view
+  const [view, setView] = useState<'a' | 'b'>('a');
+  // on a phone-width stage the scan card is hidden and the shop counter view speaks instead (never both)
+  const narrow = useNarrow();
+  useEffect(() => setView('a'), [tab]);
 
   // real-time timer: starts on Start, stops when the server stamps the scene endpoint
   const beat = tab === 'result' ? null : BEAT[tab][variant];
@@ -280,29 +285,41 @@ export function StagePage() {
             <InlineError error={err} />
 
             {tab === 'bakipay' && (
-              <div className="stage-row">
-                <PhoneFrame label={t('stage.label.customer')} title={t('split.customer')} src={`/bakipay/checkout/${ref(variant ? 'sunita' : 'ramesh')}`} k={`${bakiRun}-${variant}`} />
-                <ScanToPayCard checkoutRef={ref(variant ? 'sunita' : 'ramesh')} name={variant ? 'Sunita' : 'Ramesh'}>
-                  <Soundbox compact ready={!!shop.data} amountPaise={lastReceipt?.amountPaise ?? null} eventId={lastReceipt?.receiptId ?? null} />
-                </ScanToPayCard>
-                <PanelFrame label={t('stage.label.merchant')} icon="store">
-                  <iframe title={t('split.merchant')} src={`/bakipay/merchant?run=${bakiRun}`} key={bakiRun} />
-                </PanelFrame>
-              </div>
+              <>
+                <ViewSwitch value={view} onChange={setView} labels={[t('stage.view.customer'), t('stage.view.shop')]} />
+                <div className="scene-grid scene-bakipay" data-view={view}>
+                  <ScanToPayCard checkoutRef={ref(variant ? 'sunita' : 'ramesh')} name={variant ? 'Sunita' : 'Ramesh'}>
+                    <Soundbox compact quiet={narrow} ready={!!shop.data} amountPaise={lastReceipt?.amountPaise ?? null} eventId={lastReceipt?.receiptId ?? null} />
+                  </ScanToPayCard>
+                  <ViewPanel slot="a" icon="qr" label={t('stage.label.customer')} title={t('split.customer')} src={`/bakipay/checkout/${ref(variant ? 'sunita' : 'ramesh')}`} k={`${bakiRun}-${variant}`} />
+                  <ViewPanel slot="b" icon="store" label={t('stage.label.merchant')} title={t('split.merchant')} src={`/bakipay/merchant?run=${bakiRun}`} k={bakiRun} />
+                </div>
+              </>
             )}
             {tab === 'aajkikamai' && (
-              <div className="stage-row">
-                <PhoneFrame label={t('stage.label.rider')} title={t('stage.riderPhone')} src={`/aajkikamai?run=${akRun}`} k={akRun} />
-                <SceneCard tab="aajkikamai" variant={variant} />
-              </div>
+              <>
+                <ViewSwitch value={view} onChange={setView} labels={[t('stage.view.rider'), t('stage.view.about')]} />
+                <div className="scene-grid scene-app" data-view={view}>
+                  <ViewPanel slot="a" icon="bike" label={t('stage.label.rider')} title={t('stage.riderPhone')} src={`/aajkikamai?run=${akRun}`} k={akRun} />
+                  <SceneCard tab="aajkikamai" variant={variant} />
+                </div>
+              </>
             )}
             {tab === 'jod' && (
-              <div className="stage-row">
-                <PanelFrame label={t('stage.label.jod')} icon="doc" wide>
-                  <iframe title={t('stage.jodFrame')} src={`/jod?run=${run(variant ? 'jod-mismatch' : 'jod-normal')}`} key={run(variant ? 'jod-mismatch' : 'jod-normal')} />
-                </PanelFrame>
-                <SceneCard tab="jod" variant={variant} />
-              </div>
+              <>
+                <ViewSwitch value={view} onChange={setView} labels={[t('stage.view.jod'), t('stage.view.about')]} />
+                <div className="scene-grid scene-app scene-jod" data-view={view}>
+                  <ViewPanel
+                    slot="a"
+                    icon="doc"
+                    label={t('stage.label.jod')}
+                    title={t('stage.jodFrame')}
+                    src={`/jod?run=${run(variant ? 'jod-mismatch' : 'jod-normal')}`}
+                    k={run(variant ? 'jod-mismatch' : 'jod-normal')}
+                  />
+                  <SceneCard tab="jod" variant={variant} />
+                </div>
+              </>
             )}
             {tab === 'result' && <ResultCard r={results.data} />}
           </>
@@ -317,27 +334,46 @@ function storyLabel(t: (k: Key, p?: Record<string, unknown>) => string, tab: Exc
   return tab === 'aajkikamai' ? t(`stage.case.aajkikamai.${v}` as Key) : t(`stage.story.${tab}.${v}` as Key);
 }
 
-function PhoneFrame({ title, src, k, label }: { title: string; src: string; k: string; label: string }) {
+function useNarrow() {
+  const q = '(max-width: 640px)';
+  const [n, setN] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const on = () => setN(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return n;
+}
+
+/** On phones and small tablets the scene shows one view at a time; this switches between them. */
+function ViewSwitch({ value, onChange, labels }: { value: 'a' | 'b'; onChange: (v: 'a' | 'b') => void; labels: [string, string] }) {
+  const { t } = useI18n();
   return (
-    <figure className="device device-phone">
-      <figcaption className="device-label">{label}</figcaption>
-      <div className="phone-shell">
-        <div className="phone-notch" aria-hidden="true" />
-        <iframe title={title} src={src} key={k} />
-      </div>
-    </figure>
+    <div className="view-switch" role="group" aria-label={t('stage.viewAria')}>
+      {(['a', 'b'] as const).map((v, i) => (
+        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>
+          {labels[i]}
+        </button>
+      ))}
+    </div>
   );
 }
 
-function PanelFrame({ label, icon, children, wide = false }: { label: string; icon: 'store' | 'doc'; children: ReactNode; wide?: boolean }) {
+/** A real page in a plain panel: no device chrome, full height, responsive inside. */
+function ViewPanel({ slot, icon, label, title, src, k }: { slot: 'a' | 'b'; icon: 'qr' | 'store' | 'bike' | 'doc'; label: string; title: string; src: string; k: string }) {
   return (
-    <figure className={`device device-panel ${wide ? 'device-wide' : ''}`}>
-      <figcaption className="device-label">
+    <section className={`view-panel view-panel-${slot}`} aria-label={label}>
+      <div className="view-panel-bar">
         <Icon name={icon} size={14} />
-        {label}
-      </figcaption>
-      <div className="panel-shell">{children}</div>
-    </figure>
+        <span>{label}</span>
+        <a className="view-panel-open" href={src} target="_blank" rel="noreferrer">
+          <Icon name="external" size={14} />
+          <span className="sr-only">{label}</span>
+        </a>
+      </div>
+      <iframe title={title} src={src} key={k} />
+    </section>
   );
 }
 
@@ -345,7 +381,7 @@ function SceneCard({ tab, variant }: { tab: 'aajkikamai' | 'jod'; variant: numbe
   const { t } = useI18n();
   const base = `stage.card.${tab}.${variant}`;
   return (
-    <aside className="scene-side stack-sm" aria-label={t('stage.cardAria')}>
+    <aside className="scene-side view-panel-b stack-sm" aria-label={t('stage.cardAria')}>
       <span className="eyebrow">{t(`${base}.when` as Key)}</span>
       <h2>{t(`${base}.title` as Key)}</h2>
       <dl className="scene-dl">

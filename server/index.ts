@@ -16,6 +16,9 @@ const server = app.listen(port, host, () => {
   console.log(`  database: ${dbPath}`);
   console.log(`  AI lines: ${aiEnabled ? `live model (${process.env.PW_AI_MODEL || 'claude-opus-5-5'}), 3 s timeout, canned fallback` : 'canned (set PW_AI=live to call the model)'}`);
 });
+// keep idle sockets open longer than clients reuse them, so a request never lands on a socket the server is closing (ECONNRESET)
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 const stop = () => {
   server.close();
   void close().finally(() => process.exit(0));

@@ -161,7 +161,7 @@ export class Hub {
   notify(runId: string, module: string) {
     const set = this.subs.get(runId);
     if (!set) return;
-    const msg = `event: change\ndata: ${JSON.stringify({ module, at: Date.now() })}\n\n`;
+    const msg = `event: change\ndata: ${JSON.stringify({ runId, module, at: Date.now() })}\n\n`;
     for (const r of set) r.write(msg);
   }
   closeAll() {

@@ -170,6 +170,37 @@ export function createApp(opts: AppOptions) {
       next(e);
     }
   });
+  /* one stream per browser window for all the runs it shows (browsers allow ~6 connections per site) */
+  api.get('/streams', async (req, res, next) => {
+    if (opts.sse === false) return void res.status(204).end();
+    try {
+      const ids = [...new Set(String(req.query.runs ?? '').split(',').filter((x) => /^RUN-[A-Z0-9]{10}$/.test(x)))].slice(0, 12);
+      const allowed: string[] = [];
+      for (const id of ids) {
+        try {
+          const run = await demo.getRun(db, id);
+          if (anyGrant(req.session, run.id) || run.owner_sid === req.session.id) allowed.push(run.id);
+        } catch {
+          /* unknown or reset run: skip it; the page reloads on its own */
+        }
+      }
+      // nothing this session may follow: no stream (204 ends it quietly and the page polls instead)
+      if (!allowed.length) return void res.status(204).end();
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders();
+      res.write(`event: hello\ndata: ${JSON.stringify({ runs: allowed })}\n\n`);
+      const unsubs = allowed.map((id) => hub.subscribe(id, res));
+      const ping = setInterval(() => res.write(': ping\n\n'), 20000);
+      req.on('close', () => {
+        clearInterval(ping);
+        for (const u of unsubs) u();
+      });
+    } catch (e) {
+      next(e);
+    }
+  });
   api.get('/runs/:runId/receipts/:receiptId', wrap((req) => baki.getReceipt(ctx, req.session, req.params.runId, req.params.receiptId)));
 
   /* ---- AI lines (words only; amounts come from code) ---- */

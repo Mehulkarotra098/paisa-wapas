@@ -35,3 +35,12 @@ export async function shot(page: Page, info: TestInfo, name: string, fullPage = 
 export async function seeMoney(page: Page, text: string) {
   await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
 }
+
+/**
+ * Navigate a page that may be behind another page of the same context. Headless Chromium does not render a page
+ * that was opened behind another one, so its first effects (and its first data fetch) wait until it comes forward.
+ */
+export async function open(page: Page, url: string) {
+  await page.bringToFront();
+  await page.goto(url);
+}

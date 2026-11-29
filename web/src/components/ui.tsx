@@ -365,17 +365,12 @@ export const isEmbedded = (() => {
 export function AppShell({ module, persona, children, stage = false, right }: { module?: string; persona?: string; children: ReactNode; stage?: boolean; right?: ReactNode }) {
   const { t } = useI18n();
   if (isEmbedded) {
-    // compact in-app bar: the stage around it already shows the brand, language switch and demo label
+    // inside a stage panel: the panel's own bar names the view, so no second header
+    void module;
+    void persona;
     return (
       <>
-        <header className="appbar">
-          <BrandMark size={28} />
-          <span style={{ minWidth: 0 }}>
-            <span className="appbar-title">{module ?? 'Paisa Wapas'}</span>
-            {persona && <span className="appbar-sub">{persona}</span>}
-          </span>
-        </header>
-        <main id="main" tabIndex={-1}>
+        <main id="main" tabIndex={-1} className="embedded-main">
           {children}
         </main>
       </>
