@@ -345,7 +345,14 @@ describe('demo isolation', () => {
     const h = await c.get<Any>('/health');
     expect(h.body.ok).toBe(true);
     expect(h.body.fixtures.problems).toEqual([]);
-    expect(h.body.externalCalls).toBe('none');
-    expect(JSON.stringify(h.body)).not.toMatch(/sk-ant|api[_-]?key"|password|secret|sid-/i);
+    if (process.env.PW_TEST_DATABASE_URL) {
+      // Postgres run: the only outside connection is the demo database
+      expect(h.body.storage).toMatch(/^Neon Postgres/);
+      expect(h.body.externalCalls).toBe('demo database (Neon Postgres, synthetic data only)');
+    } else {
+      expect(h.body.storage).toBe('SQLite (one local file)');
+      expect(h.body.externalCalls).toBe('none');
+    }
+    expect(JSON.stringify(h.body)).not.toMatch(/sk-ant|api[_-]?key"|password|secret|sid-|postgres(ql)?:\/\//i);
   });
 });
