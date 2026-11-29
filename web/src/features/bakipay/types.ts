@@ -51,30 +51,77 @@ export interface Payment {
   merchantName: string;
   expiresAt?: string;
 }
-export interface Dispute {
+export interface CashActor {
+  role: 'customer' | 'cashier' | 'merchant';
+  persona: string;
+  name: string;
+}
+export type CashStatus = 'PENDING' | 'CONFIRMED' | 'DISPUTED' | 'DECLINED';
+export interface CashReport {
   id: string;
   customerId: string;
-  customerName?: string;
+  customerName: string;
   amountPaise: number;
-  claimedDate: string;
+  allocations: Allocation[];
+  items: ItemAllocation[];
+  handoverAt: string;
+  handoverSource: 'SERVER_TIME' | 'ENTERED';
+  handoverLabel: string;
+  submittedAt: string;
+  submittedLabel: string;
+  submittedBy: CashActor;
   note: string;
-  status: 'OPEN' | 'CONFIRMED' | 'REJECTED';
-  createdAt: string;
-  reviewedAt?: string;
-  reason?: string;
+  status: CashStatus;
+  decisions: { decision: 'confirm' | 'dispute' | 'decline'; at: string; atLabel: string; by: CashActor; reason?: string }[];
+  decidedAt?: string;
+  decidedLabel: string | null;
+  receiptId?: string;
+  reminders: { index: number; dueAt: string; sentAt: string; dueLabel: string; sentLabel: string; superseded?: boolean }[];
+  remindersSent: number;
+  nextReminderLabel: string | null;
+  lastReason: string | null;
+  currentBeforePaise: number;
   oldBeforePaise: number;
   oldAfterPaise?: number;
-  oldAfterIfConfirmedPaise?: number;
+  canConfirm?: boolean;
 }
-export interface Correction {
+export type NoticeKind = 'CASH_REPORTED' | 'CASH_RECORDED_BY_STAFF' | 'CASH_REMINDER' | 'CASH_CONFIRMED' | 'CASH_DISPUTED' | 'CASH_DECLINED';
+export interface ShopNotice {
   id: string;
-  disputeId: string;
-  customerId: string;
-  customerName?: string;
-  amountPaise: number;
-  oldBeforePaise: number;
-  oldAfterPaise: number;
+  kind: NoticeKind;
+  reportId: string;
   at: string;
+  atLabel: string;
+  by?: string;
+  reminderIndex?: number;
+  customerName: string;
+  amountPaise: number;
+  reportStatus: CashStatus | null;
+}
+export interface Balance {
+  dueNowPaise: number;
+  todayPaise: number;
+  oldPaise: number;
+  cashAwaitingPaise: number;
+  cashAwaitingCount: number;
+  leftIfConfirmedPaise: number;
+}
+export interface CashPreview {
+  customer: { id: string; name: string };
+  amountPaise: number;
+  allocations: Allocation[];
+  items: ItemAllocation[];
+  handoverAt: string;
+  handoverSource: 'SERVER_TIME' | 'ENTERED';
+  handoverLabel: string;
+  submittedBy: CashActor;
+  balance: Balance;
+  leftIfConfirmedPaise: number;
+  matchingReport: CashReport | null;
+}
+export interface Clock {
+  offsetMs: number;
+  nowLabel: string;
 }
 interface Base {
   runId: string;
@@ -89,15 +136,17 @@ export type Checkout =
       customer: { id: string; name: string; payerType: 'FULL' | 'PARTS' | 'STOP' };
       suggestion: { choice: 'TODAY' | 'FULL' | 'PARTIAL'; amountPaise: number; reasonCode: string } | null;
       ledger: { ledgerVersion: number; current: LedgerItem[]; old: LedgerItem[]; openCurrentPaise: number; openOldPaise: number; totalPaise: number };
-      dispute: Dispute | null;
-      lastDispute: Dispute | null;
-      corrections: Correction[];
+      balance: Balance;
+      cash: { waiting: CashReport[]; reports: CashReport[]; lastConfirmed: CashReport | null };
+      notifications: ShopNotice[];
+      serverNow: { iso: string; label: string };
       activePayment: Payment | null;
       payments: Payment[];
       options: {
         today: { available: boolean; amountPaise: number };
         full: { available: boolean; amountPaise: number; requiresMerchantApproval: boolean };
         partial: { available: boolean; minPaise: number; maxPaise: number };
+        cash: { available: boolean };
       };
       thresholdPaise: number;
       explanation: Explain;
@@ -106,12 +155,42 @@ export type Checkout =
 export interface MerchantView {
   runId: string;
   merchant: { name: string; balancePaise: number; openingBalancePaise: number };
-  summary: { collectedTodayPaise: number; oldDuesRecoveredPaise: number; todaysPurchasesPaidPaise: number; correctionsPaise: number; receiptCount: number };
+  summary: {
+    collectedTodayPaise: number;
+    oldDuesRecoveredPaise: number;
+    todaysPurchasesPaidPaise: number;
+    cashConfirmedPaise: number;
+    cashAwaitingPaise: number;
+    cashAwaitingCount: number;
+    receiptCount: number;
+  };
   receipts: Payment[];
   approvals: Payment[];
   otherPayments: Payment[];
-  disputes: Dispute[];
-  corrections: Correction[];
-  customers: { id: string; name: string; openCurrentPaise: number; openOldPaise: number; payerType: 'FULL' | 'PARTS' | 'STOP'; lastPaid: string; disputed: boolean }[];
+  cashQueue: CashReport[];
+  cashHistory: CashReport[];
+  notifications: ShopNotice[];
+  clock: Clock;
+  customers: CustomerRow[];
   thresholdPaise: number;
+}
+export interface CustomerRow {
+  id: string;
+  name: string;
+  openCurrentPaise: number;
+  openOldPaise: number;
+  payerType: 'FULL' | 'PARTS' | 'STOP';
+  lastPaid: string;
+  balance: Balance;
+  disputed: boolean;
+}
+export interface CashierView {
+  runId: string;
+  merchant: { name: string };
+  cashier: { persona: string; name: string };
+  customers: CustomerRow[];
+  queue: CashReport[];
+  recorded: CashReport[];
+  notifications: ShopNotice[];
+  clock: Clock;
 }

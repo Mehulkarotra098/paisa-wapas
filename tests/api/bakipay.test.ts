@@ -63,20 +63,22 @@ describe('BakiPay API', () => {
     expect(after.body.ledger.openCurrentPaise).toBe(0);
   });
 
-  it('BK-03/04 Sunita dispute → merchant correction → ₹500 payment; merchant totals ₹1,740 / ₹1,260 / ₹480', async () => {
+  it('BK-03/04 Sunita reports ₹500 cash (Tuesday) → shop confirms → ₹500 payment; merchant totals ₹1,740 / ₹1,260 / ₹480', async () => {
     const { c, bakiRun, refs } = await setup();
     await quoteAndPay(c, bakiRun, refs.ramesh, 'FULL');
-    const d = await c.post<Any>(`/runs/${bakiRun}/bakipay/disputes`, { checkoutRef: refs.sunita, amountPaise: 50000, claimedDate: 'Tue 24 Nov', note: 'Paid cash' });
-    expect(d.status).toBe(201);
-    // while open: no full / partial; today-only still available
+    const d = await c.post<Any>(`/runs/${bakiRun}/bakipay/cash-reports`, { checkoutRef: refs.sunita, amountPaise: 50000, handoverAt: '2026-11-24T18:40', note: 'Paid cash at the counter', idempotencyKey: key('cash') });
+    expect(d.status, JSON.stringify(d.body)).toBe(201);
+    expect(d.body.report.status).toBe('PENDING');
+    // while it waits: no full / partial; today-only still available
     const blocked = await c.post<Any>(`/runs/${bakiRun}/bakipay/quotes`, { checkoutRef: refs.sunita, choice: 'FULL' });
     expect(blocked.status).toBe(422);
-    expect(blocked.body.error.code).toBe('DISPUTE_OPEN');
+    expect(blocked.body.error.code).toBe('CASH_PENDING');
     const today = await c.post<Any>(`/runs/${bakiRun}/bakipay/quotes`, { checkoutRef: refs.sunita, choice: 'TODAY' });
     expect(today.body.quote.amountPaise).toBe(18000);
-    // merchant confirms
-    const rev = await c.post<Any>(`/runs/${bakiRun}/bakipay/disputes/${d.body.dispute.id}/review`, { decision: 'confirm' });
-    expect(rev.body.dispute.oldAfterPaise).toBe(65000);
+    // the shop confirms
+    const rev = await c.post<Any>(`/runs/${bakiRun}/bakipay/cash-reports/${d.body.report.id}/decision`, { decision: 'confirm', idempotencyKey: key('dec') });
+    expect(rev.body.report.oldAfterPaise).toBe(65000);
+    expect(rev.body.report.receiptId).toBe(d.body.report.id);
     // the old today-only quote is now stale
     const stale = await c.post<Any>(`/runs/${bakiRun}/bakipay/payments/confirm`, {
       quoteId: today.body.quote.id,
@@ -99,22 +101,24 @@ describe('BakiPay API', () => {
       collectedTodayPaise: 174000,
       oldDuesRecoveredPaise: 126000,
       todaysPurchasesPaidPaise: 48000,
-      correctionsPaise: 50000,
+      cashConfirmedPaise: 50000,
       receiptCount: 2,
     });
     expect(m.body.merchant.balancePaise).toBe(174000);
   });
 
-  it('rejected cash claim keeps history and unfreezes the balance', async () => {
+  it('a declined cash report keeps its history and releases the held balance', async () => {
     const { c, bakiRun, refs } = await setup();
-    const d = await c.post<Any>(`/runs/${bakiRun}/bakipay/disputes`, { checkoutRef: refs.sunita, amountPaise: 50000, claimedDate: 'Tue', note: '' });
-    const noReason = await c.post<Any>(`/runs/${bakiRun}/bakipay/disputes/${d.body.dispute.id}/review`, { decision: 'reject' });
+    const d = await c.post<Any>(`/runs/${bakiRun}/bakipay/cash-reports`, { checkoutRef: refs.sunita, amountPaise: 50000, handoverAt: '2026-11-24T18:40', idempotencyKey: key('cash') });
+    const noReason = await c.post<Any>(`/runs/${bakiRun}/bakipay/cash-reports/${d.body.report.id}/decision`, { decision: 'decline', idempotencyKey: key('dec') });
     expect(noReason.status).toBe(422);
-    const rej = await c.post<Any>(`/runs/${bakiRun}/bakipay/disputes/${d.body.dispute.id}/review`, { decision: 'reject', reason: 'No cash entry that day' });
-    expect(rej.body.dispute.status).toBe('REJECTED');
+    expect(noReason.body.error.code).toBe('REASON_REQUIRED');
+    const rej = await c.post<Any>(`/runs/${bakiRun}/bakipay/cash-reports/${d.body.report.id}/decision`, { decision: 'decline', reason: 'No cash entry that day', idempotencyKey: key('dec') });
+    expect(rej.body.report.status).toBe('DECLINED');
     const v = await c.get<Any>(`/checkouts/${refs.sunita}`);
     expect(v.body.ledger.openOldPaise).toBe(115000);
-    expect(v.body.lastDispute.reason).toBe('No cash entry that day');
+    expect(v.body.cash.reports[0].lastReason).toBe('No cash entry that day');
+    expect(v.body.balance.cashAwaitingPaise).toBe(0);
     expect(v.body.options.full.available).toBe(true);
   });
 

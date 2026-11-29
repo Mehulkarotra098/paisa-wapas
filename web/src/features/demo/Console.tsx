@@ -49,6 +49,7 @@ export function sceneLinks(s: Stage) {
     anil: `/bakipay/checkout/${ref('anil')}`,
     kavita: `/bakipay/checkout/${ref('kavita')}`,
     merchant: `/bakipay/merchant?run=${id('bakipay')}`,
+    cashier: `/bakipay/cashier?run=${id('bakipay')}`,
     splitRamesh: `/demo/split?run=${id('bakipay')}&ref=${ref('ramesh')}`,
     splitSunita: `/demo/split?run=${id('bakipay')}&ref=${ref('sunita')}`,
     akNormal: `/aajkikamai?run=${id('ak-normal')}`,
@@ -360,6 +361,16 @@ export function ConsolePage() {
                       <button type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start' }} disabled={busy !== null} onClick={() => inject(bakiRun!.run!.id, 'ramesh-balance-change', t('console.staleDone'))}>
                         {t('console.staleCta')}
                       </button>
+                      {/* bk-cash-confirm: cashier counter + reminder clock */}
+                      <div className="row small" style={{ alignItems: 'center' }}>
+                        <Link to={L.cashier}>{t('console.cashier')}</Link>
+                        <span className="muted">{t('console.cashClock')}:</span>
+                        {(['31m', '2h', '1d'] as const).map((k) => (
+                          <button key={k} type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => inject(bakiRun!.run!.id, `cash-clock-${k}`, t('console.clockDone'))}>
+                            {t(`console.clock${k}` as 'console.clock1d')}
+                          </button>
+                        ))}
+                      </div>
                       <ProviderSelect value={bakiRun?.nextProviderOutcome ?? 'SUCCESS'} onChange={(v) => provider(bakiRun!.run!.id, v)} id="prov-baki" />
                     </div>
                   </details>

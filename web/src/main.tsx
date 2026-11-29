@@ -7,6 +7,7 @@ import './styles/product.css';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { CheckoutPage } from './features/bakipay/Checkout';
 import { MerchantPage } from './features/bakipay/Merchant';
+import { CashierPage } from './features/bakipay/Cashier';
 import { RiderPage } from './features/aajkikamai/Rider';
 import { JodDraftPage, JodReviewPage, JodStartPage } from './features/jod/Jod';
 import { ConsolePage } from './features/demo/Console';
@@ -26,6 +27,8 @@ function TitleSync() {
     }
     const name = p.startsWith('/bakipay/merchant')
       ? 'BakiPay merchant'
+      : p.startsWith('/bakipay/cashier')
+        ? 'BakiPay cash counter'
       : p.startsWith('/bakipay')
         ? 'BakiPay checkout'
         : p.startsWith('/aajkikamai')
@@ -72,6 +75,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/demo/split" element={<SplitPage />} />
           <Route path="/bakipay/checkout/:checkoutRef" element={<CheckoutPage />} />
           <Route path="/bakipay/merchant" element={<MerchantPage />} />
+          <Route path="/bakipay/cashier" element={<CashierPage />} />
           <Route path="/aajkikamai" element={<RiderPage />} />
           <Route path="/jod" element={<JodStartPage />} />
           <Route path="/jod/review/:caseId" element={<JodReviewPage />} />

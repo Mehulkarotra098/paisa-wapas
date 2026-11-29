@@ -16,7 +16,7 @@ test.describe('BakiPay', () => {
     await page.getByRole('button', { name: 'Show old dues items' }).click();
     await expect(page.getByRole('cell', { name: 'Atta' })).toBeVisible();
     await expect(page.getByText('Ramesh ji, you always clear in full. Pay ₹1,240 together?')).toBeVisible();
-    await expect(page.getByText('₹300 today + ₹940 old dues → Sharma General Store · simulated')).toBeVisible();
+    await expect(page.getByText('₹300 today + ₹940 old dues → Sharma General Store')).toBeVisible();
     await shot(page, info, 'bk-checkout');
     await page.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(page.getByRole('heading', { name: '₹1,240 received' })).toBeFocused();
@@ -24,7 +24,7 @@ test.describe('BakiPay', () => {
     const receipt = page.locator('.receipt');
     await expect(receipt).toContainText('Atta');
     await expect(receipt.locator('dl.kv').filter({ hasText: 'Baki now' })).toContainText('₹0');
-    await expect(page.getByText('Soundbox (simulated): "₹1,240 received."')).toBeVisible();
+    await expect(page.getByText('Soundbox: "₹1,240 received."')).toBeVisible();
     await shot(page, info, 'bk-receipt', true);
 
     const stage = await api(context, 'GET', '/demo/stage');
@@ -33,7 +33,7 @@ test.describe('BakiPay', () => {
     await merchant.goto(`/bakipay/merchant?run=${bakiRun}`);
     await expect(merchant.getByRole('table', { name: 'Latest receipts' })).toContainText('DEMO-BK-001');
     await expect(merchant.getByRole('table', { name: 'Latest receipts' })).toContainText('₹1,240');
-    const pending = merchant.getByRole('table', { name: 'Pending baki' });
+    const pending = merchant.getByRole('table', { name: 'Customer book' });
     await expect(pending).toContainText('Pays in full');
     await expect(pending).toContainText('Pays in parts');
     await expect(pending).toContainText('Stop credit');
@@ -54,38 +54,60 @@ test.describe('BakiPay', () => {
     await expect(page.locator('.receipt dl.kv').filter({ hasText: 'Baki now' })).toContainText('₹940');
   });
 
-  test('BK-03/04 Sunita: "This is wrong" → ₹500 held → merchant "Yes, received" → ₹1,150 → ₹650 → ₹500 (₹180 + ₹320) → ₹330; totals ₹1,740 / ₹1,260 / ₹480', async ({ page, context }, info) => {
+  test('BK-03/04 Sunita: "I paid cash" (Tue 6:40 pm) → shop notified → "Confirm cash received" → ₹1,150 → ₹650 → ₹500 = ₹180 + ₹320 → ₹330', async ({ page, context }, info) => {
     const { run, ref } = await freshStage(context);
+    // Ramesh first, so the merchant totals match the morning scene
     const q = await api(context, 'POST', `/runs/${run('bakipay')}/bakipay/quotes`, { checkoutRef: ref('ramesh'), choice: 'FULL' });
     await api(context, 'POST', `/runs/${run('bakipay')}/bakipay/payments/confirm`, { quoteId: q.quote.id, quoteVersion: q.quote.quoteVersion, idempotencyKey: 'e2e-ramesh-full-0001', confirmation: 'approve' });
+
+    const merchant = await context.newPage();
+    await merchant.goto(`/bakipay/merchant?run=${run('bakipay')}`);
+    await expect(merchant.getByText('Nothing to review right now.')).toBeVisible();
 
     await page.goto(`/bakipay/checkout/${ref('sunita')}`);
     await seeMoney(page, '₹1,150');
     await expect(page.getByText('₹500 now, the rest later?')).toBeVisible();
-    await page.getByRole('button', { name: 'This is wrong' }).click();
-    await expect(page.getByRole('heading', { name: "What's wrong?" })).toBeVisible();
-    await expect(page.getByLabel('Cash amount (rupees)')).toHaveValue('500');
-    await shot(page, info, 'bk-dispute-form');
-    await page.getByRole('button', { name: 'Tuesday, cash' }).click();
-    const hold = page.locator('.hold-card');
-    await expect(hold).toContainText('₹500 held');
-    await expect(hold).toContainText('Held');
-    await expect(hold).toContainText("Sunita says it was paid Tuesday, cash. Not in the shop's ledger yet.");
-    await expect(page.getByRole('button', { name: 'Pay ₹180' })).toBeVisible();
-    await shot(page, info, 'bk-dispute-open', true);
+    await page.getByRole('button', { name: 'I paid cash' }).click();
+    await expect(page.getByRole('heading', { name: 'Report a cash payment' })).toBeVisible();
+    await expect(page.getByLabel('Cash handed over (₹)')).toHaveValue('500');
+    await page.getByRole('radio', { name: /Earlier/ }).check();
+    await page.getByRole('button', { name: 'Tue 24 Nov, 6:40 pm' }).click();
+    await expect(page.getByLabel('Date and time (IST)')).toHaveValue('2026-11-24T18:40');
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByRole('heading', { name: 'Check before you send' })).toBeVisible();
+    await expect(page.getByText('Tue, 24 Nov 2026, 6:40 pm IST')).toBeVisible();
+    await expect(page.getByText('Sunita (you)')).toBeVisible();
+    await shot(page, info, 'bk-cash-review', true);
+    await page.getByRole('button', { name: 'Report ₹500 cash to Sharma General Store' }).click();
 
-    const merchant = await context.newPage();
-    await merchant.goto(`/bakipay/merchant?run=${run('bakipay')}`);
-    await expect(merchant.getByRole('heading', { name: 'Cash payment reported by Sunita' })).toBeVisible();
-    await shot(merchant, info, 'bk-merchant-review', true);
-    await merchant.getByRole('button', { name: 'Yes, ₹500 received' }).click();
+    const card = page.locator('.cash-card').first();
+    await expect(card).toContainText('Cash reported · Awaiting merchant confirmation');
+    await expect(card).toContainText('Awaiting merchant confirmation');
+    await expect(card).toContainText('DEMO-CASH-001');
+    await expect(card).toContainText('Tue, 24 Nov 2026, 6:40 pm IST');
+    await expect(card).toContainText(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d+ [A-Z][a-z]{2} \d{4}, .* IST · Sunita \(you\)/);
+    const bal = page.locator('.cash-balance');
+    await expect(bal).toContainText('Due now');
+    await expect(bal).toContainText('₹1,330');
+    await expect(bal).toContainText('Cash awaiting confirmation');
+    await expect(bal).toContainText('₹500');
+    await expect(page.getByRole('button', { name: 'Pay ₹180' })).toBeVisible();
+    await shot(page, info, 'bk-cash-reported', true);
+
+    // the shop hears about it at once
+    await expect(merchant.locator('.cash-new')).toContainText('New cash report · Sunita · ₹500 · handed over Tue, 24 Nov 2026, 6:40 pm IST');
+    await expect(merchant.getByRole('heading', { name: 'Cash reported by Sunita' })).toBeVisible();
+    await expect(merchant.locator('.cash-card').first()).toContainText('Awaiting your confirmation');
+    await shot(merchant, info, 'bk-merchant-cash-queue', true);
+    await merchant.getByRole('button', { name: 'Confirm cash received · ₹500' }).click();
     await expect(merchant.getByText('Nothing to review right now.')).toBeVisible();
 
-    await expect(page.getByText('The shop confirmed your cash payment')).toBeVisible();
+    await expect(page.getByRole('heading', { name: '₹500 cash confirmed' })).toBeVisible();
+    await expect(page.locator('.cash-card').first()).toContainText('DEMO-CASH-001');
     await expect(page.locator('s.money')).toHaveText('₹1,150');
     await seeMoney(page, '₹650');
     await expect(page.getByText('₹650 + ₹180 = ₹830, or ₹500 now?')).toBeVisible();
-    await expect(page.getByText('₹180 today + ₹320 old dues → Sharma General Store · simulated')).toBeVisible();
+    await expect(page.getByText('₹180 today + ₹320 old dues → Sharma General Store')).toBeVisible();
     await page.getByRole('button', { name: 'Pay ₹500' }).click();
     await expect(page.getByRole('heading', { name: '₹500 received' })).toBeVisible();
     await expect(page.locator('.receipt dl.kv').filter({ hasText: 'Baki now' })).toContainText('₹330');
@@ -93,21 +115,38 @@ test.describe('BakiPay', () => {
     await expect(merchant.locator('.kpi').filter({ hasText: 'Collected today' })).toContainText('₹1,740');
     await expect(merchant.locator('.kpi').filter({ hasText: 'Old dues recovered' })).toContainText('₹1,260');
     await expect(merchant.locator('.kpi').filter({ hasText: "Today's purchases paid" })).toContainText('₹480');
-    await expect(merchant.getByText(/Cash corrections recorded today: ₹500/)).toBeVisible();
+    await expect(merchant.locator('.kpi').filter({ hasText: 'Cash confirmed' })).toContainText('₹500');
     await shot(merchant, info, 'bk-merchant-final', true);
   });
 
-  test('BK-03b merchant "Not received" keeps ₹1,150 and tells the customer why', async ({ page, context }) => {
+  test('BK-03b "Dispute payment" needs a reason, keeps ₹1,150 and stays in the queue; a final decline tells the customer why', async ({ page, context }, info) => {
     const { run, ref } = await freshStage(context);
-    await page.goto(`/bakipay/checkout/${ref('sunita')}`);
-    await page.getByRole('button', { name: 'This is wrong' }).click();
-    await page.getByRole('button', { name: 'Tuesday, cash' }).click();
+    await api(context, 'POST', `/runs/${run('bakipay')}/bakipay/cash-reports`, { checkoutRef: ref('sunita'), amountPaise: 50000, handoverAt: '2026-11-24T18:40', idempotencyKey: 'e2e-sunita-cash-0001' });
     const merchant = await context.newPage();
     await merchant.goto(`/bakipay/merchant?run=${run('bakipay')}`);
-    await merchant.getByRole('button', { name: 'Not received' }).click();
-    await expect(page.getByText("The shop couldn't confirm your cash payment")).toBeVisible();
-    await expect(page.getByText(/Not found in the shop's records for that day/)).toBeVisible();
+    await merchant.getByRole('button', { name: 'Dispute payment' }).click();
+    await merchant.getByRole('button', { name: 'Dispute payment' }).last().click();
+    await expect(merchant.getByText('Add a short reason so the customer knows what to do next.')).toBeVisible();
+    await merchant.getByLabel('Reason (the customer sees this)').fill("No cash entry in Tuesday's book");
+    await merchant.getByRole('button', { name: 'Dispute payment' }).last().click();
+    const q = merchant.locator('.cash-card').first();
+    await expect(q).toContainText('Disputed · to resolve');
+    await expect(q).toContainText("No cash entry in Tuesday's book");
+    await shot(merchant, info, 'bk-merchant-cash-disputed', true);
+
+    await page.goto(`/bakipay/checkout/${ref('sunita')}`);
+    await expect(page.getByRole('heading', { name: 'The shop disputed this cash payment' })).toBeVisible();
+    await expect(page.locator('.cash-card').first()).toContainText('Disputed by the shop');
+    await expect(page.getByText(/disputed ₹500 cash/)).toBeVisible();
     await seeMoney(page, '₹1,150');
+
+    await merchant.getByRole('button', { name: 'Decline finally' }).click();
+    await merchant.getByLabel('Reason (the customer sees this)').fill('Checked the till again: not received');
+    await merchant.getByRole('button', { name: 'Decline finally' }).last().click();
+    await expect(page.getByRole('heading', { name: "The shop couldn't confirm this cash payment" })).toBeVisible();
+    await expect(page.getByText('Checked the till again: not received')).toBeVisible();
+    await seeMoney(page, '₹1,150');
+    await expect(page.locator('.cash-balance')).not.toContainText('Cash awaiting confirmation');
   });
 
   test('BK-05 ₹2,001 waits for the merchant to approve the exact amount', async ({ page, context }) => {
