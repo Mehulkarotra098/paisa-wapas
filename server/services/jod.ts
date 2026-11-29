@@ -16,6 +16,7 @@ import {
   newCase,
   payerName,
   preview,
+  rakshaOffer,
   reconcile,
   type IncentiveChoice,
   type JodState,
@@ -66,6 +67,8 @@ function caseView(doc: JodState) {
     },
     reconciliation: r,
     preview: preview(doc, c),
+    raksha: c.raksha ?? null,
+    rakshaOffer: c.raksha ? null : rakshaOffer(c),
     sources: docs,
     explanations,
     ruleVersion: RULE_VERSION,
@@ -242,6 +245,26 @@ export function demoVerification(ctx: Ctx, s: Session, runId: string, caseId: st
     }
     c.verification = { at: nowIso() };
     logEvent(ctx.db, runId, RIDER, 'DEMO_E_VERIFICATION_RECORDED', { ack: c.submission.ack });
+  });
+}
+
+/** Raksha: record the demo cover the rider confirmed. Only after the demo e-verification; idempotent; amounts from code. */
+export function confirmRaksha(ctx: Ctx, s: Session, runId: string, caseId: string, body: { confirm?: unknown }) {
+  if (body.confirm !== true) throw new AppError('BAD_REQUEST', 400, 'Confirm the cover to continue.');
+  return mutate(ctx, s, runId, (doc) => {
+    const c = getCase(doc, caseId);
+    if (c.raksha) return; // already covered
+    if (!c.verification) throw new AppError('VERIFICATION_REQUIRED', 409, 'Finish the demo e-verification first.');
+    const offer = rakshaOffer(c);
+    if (!offer) throw new AppError('RAKSHA_NOT_ELIGIBLE', 422, 'The estimate is too small for a cover in this demo.');
+    c.raksha = { ...offer, at: nowIso() };
+    logEvent(ctx.db, runId, RIDER, 'RAKSHA_DEMO_COVER_RECORDED', {
+      plan: offer.plan,
+      coverPaise: offer.coverPaise,
+      premiumPaise: offer.premiumPaise,
+      toBankPaise: offer.toBankPaise,
+      upgradeQueued: Boolean(offer.upgradeQueued),
+    });
   });
 }
 

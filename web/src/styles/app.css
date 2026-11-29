@@ -1749,3 +1749,27 @@ s.money {
     background: transparent;
   }
 }
+
+/* ---------- Raksha ---------- */
+.raksha-card {
+  border-color: var(--gold);
+}
+.raksha-line {
+  background: var(--orange-tint);
+  border-radius: 16px 16px 16px 4px;
+  padding: 12px 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.raksha-covered {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--navy);
+}
+.raksha-covered svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}

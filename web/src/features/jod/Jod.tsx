@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, get, post } from '../../lib/api';
 import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
@@ -105,8 +105,23 @@ interface JodView {
   } | null;
   sources?: SourceDoc[];
   explanations?: { path: string; reasonCode: string; params: Record<string, number | string>; evidenceIds: string[] }[];
+  raksha?: RakshaCover | null;
+  rakshaOffer?: RakshaOffer | null;
   ruleVersion?: string;
   officialUrl?: string;
+}
+
+interface RakshaOffer {
+  plan: '10L' | '5L';
+  coverPaise: number;
+  premiumPaise: number;
+  toBankPaise: number;
+  estimatePaise: number;
+  upgradeQueued: { coverPaise: number; extraPremiumPaise: number; extraToBankPaise: number; trigger: string } | null;
+  nominee: { name: string; relation: string; phoneMasked: string };
+}
+interface RakshaCover extends RakshaOffer {
+  at: string;
 }
 
 const PAYER = { swiggy: 'Swiggy', zomato: 'Zomato', rapido: 'Rapido' } as const;
@@ -811,6 +826,9 @@ export function JodDraftPage() {
                 </div>
               </section>
             )}
+            {c.status === 'DEMO_VERIFIED' && (v.raksha || v.rakshaOffer) && (
+              <RakshaCard runId={runId} caseId={caseId} cover={v.raksha ?? null} offer={v.rakshaOffer ?? null} onDone={(out) => res.setData(out)} />
+            )}
 
             <section className="panel stack" aria-labelledby="fs-h">
               <div className="panel-title">
@@ -934,5 +952,150 @@ function SumRow({ label, paise, strong = false }: { label: string; paise: number
         <Money paise={paise} strong={strong} />
       </td>
     </tr>
+  );
+}
+
+/* ======================= Raksha: the refund becomes cover (demo insurer) ======================= */
+const lakh = (paise: number) => `₹${Math.round(paise / 100 / 100000)} lakh`;
+
+function RakshaCard({ runId, caseId, cover, offer, onDone }: { runId: string; caseId: string; cover: RakshaCover | null; offer: RakshaOffer | null; onDone: (v: JodView) => void }) {
+  const { t, locale } = useI18n();
+  const [phase, setPhase] = useState<'offer' | 'confirm' | 'kept'>('offer');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const first = useRef(true);
+  const o = cover ?? offer;
+  const stage = cover ? 'covered' : phase;
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    headRef.current?.focus();
+  }, [stage]);
+  if (!o) return null;
+  const p = {
+    name: o.nominee.name,
+    relation: o.nominee.relation,
+    phone: o.nominee.phoneMasked,
+    cover: lakh(o.coverPaise),
+    premium: inr(o.premiumPaise),
+    toBank: inr(o.toBankPaise),
+    estimate: inr(o.estimatePaise),
+    pending: o.upgradeQueued ? inr(o.upgradeQueued.extraPremiumPaise + o.upgradeQueued.extraToBankPaise) : '',
+  };
+  const upgradeParams = (u: NonNullable<RakshaOffer['upgradeQueued']>) => ({
+    ...p,
+    cover: lakh(u.coverPaise),
+    extraPremium: inr(u.extraPremiumPaise),
+    extraToBank: inr(u.extraToBankPaise),
+    total: inr(o.toBankPaise + u.extraToBankPaise),
+  });
+  const confirm = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const out = await post<JodView>(`/runs/${runId}/jod/cases/${caseId}/raksha`, { confirm: true });
+      onDone(out);
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const title = stage === 'covered' ? t('raksha.coveredTitle', p) : stage === 'confirm' ? t('raksha.confirmTitle') : t('raksha.title', p);
+  return (
+    <section className="panel stack-sm raksha-card" aria-labelledby="raksha-h">
+      <div className="panel-title">
+        <div className="stack-sm" style={{ gap: 2 }}>
+          <span className="eyebrow">{t('raksha.eyebrow')}</span>
+          <h2 id="raksha-h" ref={headRef} tabIndex={-1}>
+            {title}
+          </h2>
+        </div>
+        <Badge tone="neutral" icon="info">
+          {t('raksha.demoInsurer')}
+        </Badge>
+      </div>
+
+      {stage === 'offer' && (
+        <>
+          <p className="raksha-line">{t(`raksha.lineHi.${o.plan}` as Key, p)}</p>
+          {locale === 'en' && <p className="small muted">{t(`raksha.lineEn.${o.plan}` as Key, p)}</p>}
+          <p className="small">{t('raksha.nominee', p)}</p>
+          <p className="small muted">{t('raksha.pricing')}</p>
+          <InlineError error={err} />
+          <button type="button" className="btn btn-primary btn-block" onClick={() => setPhase('confirm')}>
+            {t('raksha.protect', p)}
+          </button>
+          <button type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'center' }} onClick={() => setPhase('kept')}>
+            {t('raksha.keep')}
+          </button>
+        </>
+      )}
+
+      {stage === 'kept' && (
+        <>
+          <p>{t('raksha.keptNote')}</p>
+          <button type="button" className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPhase('offer')}>
+            {t('raksha.changeMind')}
+          </button>
+        </>
+      )}
+
+      {stage === 'confirm' && (
+        <>
+          <dl className="kv">
+            <dt>{t('raksha.termCover')}</dt>
+            <dd>{t('raksha.termCoverValue', p)}</dd>
+            <dt>{t('raksha.termNominee')}</dt>
+            <dd>{t('raksha.termNomineeValue', p)}</dd>
+            <dt>{t('raksha.termPremium')}</dt>
+            <dd>{t('raksha.termPremiumValue', p)}</dd>
+            <dt className="kv-total">{t('raksha.termToBank')}</dt>
+            <dd className="kv-total">
+              <Money paise={o.toBankPaise} />
+            </dd>
+            <dt>{t('raksha.termValid')}</dt>
+            <dd>{t('raksha.termValidValue')}</dd>
+          </dl>
+          {o.upgradeQueued && <p className="small">{t('raksha.upgradeQueued', upgradeParams(o.upgradeQueued))}</p>}
+          <p className="small muted">{t('raksha.confirmHonest')}</p>
+          <InlineError error={err} />
+          <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={confirm}>
+            {busy && <span className="spinner" aria-hidden="true" />}
+            {t('raksha.confirm')}
+          </button>
+          <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => setPhase('offer')}>
+            {t('common.back')}
+          </button>
+        </>
+      )}
+
+      {stage === 'covered' && cover && (
+        <>
+          <p className="raksha-covered" role="status">
+            <Icon name="checkCircle" size={28} />
+            <span>{t('raksha.coveredLine', p)}</span>
+          </p>
+          <p>{t('raksha.coveredBank', p)}</p>
+          {cover.upgradeQueued && (
+            <div className="stack-sm">
+              <span>
+                <Badge tone="info" icon="clock">
+                  {t('raksha.upgradeBadge')}
+                </Badge>
+              </span>
+              <p className="small">{t('raksha.upgradeQueued', upgradeParams(cover.upgradeQueued))}</p>
+            </div>
+          )}
+          <p className="small">{t('raksha.nominee', p)}</p>
+          <p className="small muted">
+            {t('raksha.pricing')} {t('raksha.confirmHonest')}
+          </p>
+        </>
+      )}
+    </section>
   );
 }

@@ -193,6 +193,7 @@ export function createApp(opts: AppOptions) {
   api.post('/runs/:runId/jod/cases/:caseId/handoff-opened', wrap((req) => jod.handoffOpened(ctx, req.session, req.params.runId, req.params.caseId)));
   api.post('/runs/:runId/jod/cases/:caseId/demo-submission', wrap((req) => jod.demoSubmission(ctx, req.session, req.params.runId, req.params.caseId, req.body ?? {})));
   api.post('/runs/:runId/jod/cases/:caseId/demo-verification', wrap((req) => jod.demoVerification(ctx, req.session, req.params.runId, req.params.caseId, req.body ?? {})));
+  api.post('/runs/:runId/jod/cases/:caseId/raksha', wrap((req) => jod.confirmRaksha(ctx, req.session, req.params.runId, req.params.caseId, req.body ?? {})));
 
   api.use((_req, _res, next) => next(new AppError('NOT_FOUND', 404, 'Not found.')));
   api.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
