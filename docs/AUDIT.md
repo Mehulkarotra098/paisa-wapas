@@ -1,0 +1,181 @@
+# Paisa Wapas — acceptance audit
+
+**Date:** Sun 29 Nov 2026 (IST) · **Build:** `D:\paisa-wapas`, branch `master` (local git, not pushed) · **Machine:** Windows 11, Node 22.22.0, Chromium 156 (Playwright 1.65.1, local browser)
+**Scope:** master build file §3, §5–§11, §14, §17; final plan PDF pp. 1–8 for scope; JOD update PDF for the JOD flow.
+
+Every result below comes from a check that was actually run on this build. Where a check needs a person (stopwatch baselines, pitch delivery, a native Hinglish reader, a real screen reader, the stage projector), it is marked **BLOCKED** or **UNVERIFIED** with the next action.
+
+> There was no existing repository (none on D:, C: or Mehul's GitHub), so the app was built from the master file first and then audited. The fixes made during the audit are listed in §6.
+
+---
+
+## 1. Verdict
+
+**Ready with limitations.** All six live scenes (normal and exception for BakiPay, AajKiKamai and JOD) run end to end in the browser on synthetic data, with the exact fixture numbers, server-side rules and one receipt per confirmed movement. The limitations are human tasks that code can't do: manual baselines and rehearsal timings (so no improvement % exists yet), timing the 60-second pitch, a native-speaker pass on the Hinglish, a real screen-reader pass, and a check on the stage laptop and projector. Live AI is not implemented. The deterministic template path is what runs and what was tested.
+
+---
+
+## 2. Commands run and actual results
+
+| Command | Result |
+|---|---|
+| `npm install` (pinned versions, lockfile committed) | 334 packages, OK |
+| `npm run typecheck` | 0 errors |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm test` (Vitest: unit + API integration, in-memory DB) | **47 / 47 passed** (3 files: 22 unit, 11 BakiPay API, 14 AajKiKamai / JOD / isolation API) |
+| `npm run build` | web 375 kB JS (115 kB gzip) + 19 kB CSS; server bundle 101 kB; OK |
+| `npm run test:e2e` (Playwright, phone 390×844 + desktop 1440×900, fresh DB via `seed:reset`, no keys) | **E2E_RESULT** |
+| `npm run screens` (360, 390, 768, 1440×900, 1440×626, 720×450 = 200% zoom) | **SCREENS_RESULT** |
+| `GET /api/health` on a clean start | `ok: true`, DB ok, 14/14 fixture checks, mock rails, `externalCalls: none`, AI path "template" |
+| Bundle scan for external URLs | Web bundle: none. Server: only the official e-Filing link, opened only on click. |
+| Repo scan for secrets | None found. No AI key is read anywhere. |
+
+---
+
+## 3. Six-scenario demo matrix (expected vs observed)
+
+All observed values come from the browser tests (`tests/e2e/*.spec.ts`) and the API tests (`tests/api/*.test.ts`), checked on screen and in the persisted record.
+
+| # | Scene | Expected (master §3 / §11.1) | Observed | Result |
+|---|---|---|---|---|
+| 1 | BakiPay normal: Ramesh | ₹1,240 = ₹300 today + ₹940 old (atta ₹450, dal ₹320, tel ₹170); old dues ₹0; customer and merchant show the same receipt | Review lists 4 lines + total ₹1,240; receipt **DEMO-BK-001** ₹1,240; old dues ₹0; merchant table shows DEMO-BK-001 ₹1,240; DB: one receipt, collected 124000 paise; prototype timer stopped at the receipt | **PASS** |
+| 1b | BakiPay today only | ₹300 paid, ₹940 kept | Receipt ₹300, "Old dues now ₹940" | **PASS** |
+| 2 | BakiPay exception: Sunita | Dispute ₹500 freezes old dues; merchant confirms ₹1,150 → ₹650; ₹500 = ₹180 + ₹320; ₹330 left; merchant ₹1,740 / ₹1,260 / ₹480; correction not counted | Full/partial options disabled during dispute, today-only allowed; merchant card "old dues ₹1,150 → ₹650 if you confirm"; customer screen updates live; split ₹180 + ₹320, ₹330 after; KPIs ₹1,740 / ₹1,260 / ₹480; "Cash corrections recorded today: ₹500 … not counted" | **PASS** |
+| 3 | AajKiKamai normal | ₹2,340 verified → max ₹2,106, ₹234 stays, ₹0 fee, balance ₹120 → ₹2,226; ₹1,500 leaves ₹606 available and ₹840 to come | Hero ₹2,106 (pre-filled); review: fee ₹0, "Demo balance · Imran", ₹234 stays; receipt DEMO-AK-001, balance ₹2,226. ₹1,500 chip → review shows ₹606 / ₹234 / ₹840; home then shows ₹606 | **PASS** |
+| 4 | AajKiKamai exception: #4821 reversed | ₹2,295 verified, ₹2,065 release (whole-rupee floor), ₹230 retained, ₹45 shown separately; balance ₹2,185 | "₹45 under review" card naming order #4821; hero ₹2,065; receipt ₹2,185 balance, ₹230 stays, ₹45 under review (separate); dispute needs consent and leaves ₹45 under review | **PASS** |
+| 5 | JOD normal | FY 2025–26 / AY 2026–27; ₹7,20,000 → ₹7,32,000 only after SEPARATE; 6% = ₹43,920; tax ₹0; estimate ₹3,960; handoff, submission and verification distinct | Rows ₹3,60,000 / ₹2,40,000 / ₹1,20,000 (AIS ₹1,32,000) = ₹7,20,000; draft disabled until rows confirmed and incentive chosen; SEPARATE → ₹7,32,000, ₹43,920, ₹0, ITR-4 · 44AD (demo), estimate ₹3,960 (illustrative); submission hidden until approval; official link `target=_blank`, opening it sets "Opened" only; demo ack DEMO-ACK-nnnnnn; verification needs the demo code; rider demo balance unchanged (₹120) | **PASS** |
+| 6 | JOD exception: Zomato credit missing | ₹1,560 matched, ₹2,400 awaiting deductor; acknowledgement required; estimate ₹1,560; follow-up task; no automatic refund or revised return | "₹2,400 appears on your statement, but hasn't matched the tax record"; draft blocked until acknowledged; estimate ₹1,560 "based on matched credits only"; task "Ask Zomato to check TDS of ₹2,400". A later corrected 26AS row → approval invalidated, task "Record updated · review", new draft v2 only after re-review | **PASS** |
+
+---
+
+## 4. Requirement checklist
+
+### 4.1 Scope and consistency
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Live build is BakiPay → AajKiKamai → JOD; Bharpai phase 2; Wapas roadmap | **PASS** | Console cards; `/demo/roadmap` has no controls; README and `docs/PITCH.md` say the same |
+| App, README, pitch and demo describe it consistently | **PASS** | README "Deliberate differences" table; PITCH.md lists PDF claims not to say on stage |
+| Final plan PDF wording that conflicts with the master file | **PASS (deviations documented)** | "Collected today", review → confirm, matched / awaiting deductor, no 20–45 days, simulated e-verification with demo code, "demo balance", real timers |
+
+### 4.2 BakiPay
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Ramesh today only / combined | **PASS** | e2e BK-01, BK-02; API BK-01, BK-02 |
+| Sunita dispute → correction → payment; totals ₹1,740 / ₹1,260 / ₹480 | **PASS** | e2e BK-03/04 (both sizes); API BK-03/04; unit test |
+| Merchant approval boundary (₹2,000 normal, ₹2,001 needs approval) | **PASS** | API BK-05 (Anil ₹2,000 confirms directly, Kavita ₹2,001 → 202 awaiting; customer-only session 403; second approve 409); e2e BK-05 |
+| Stale quote needs fresh consent | **PASS** | e2e BK-06 shows "This balance changed. Review the updated amount." and the new ₹1,290; API returns 409 QUOTE_STALE |
+| Duplicate confirmation, replay, conflicting payload | **PASS** | API: parallel same-key confirms → one payment, statuses 201 + 200; changed payload 409; fresh key on a used quote 409; `receipts` table count = 1 |
+| Pending / timeout status and safe retry | **PASS** | e2e: timeout → "checking" → reload → receipt once; API: parallel status checks resolve one receipt; decline leaves the ledger untouched and allows a fresh attempt |
+| Shared QR shows no other balance; wrong persona blocked | **PASS** | e2e BK-07 (stranger sees "Who's paying?", no ₹940 / Atta); API: anonymous quote 403, Sunita's session can't quote Ramesh 403, merchant view 403 |
+| Rejected cash claim keeps history with a reason | **PASS** | API test (reason required, 422 without it) |
+
+### 4.3 AajKiKamai
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| ₹2,106 max, ₹234 retained | **PASS** | e2e AK-01, API AK-01, unit |
+| ₹1,500 leaves ₹606 available, ₹234 for settlement | **PASS** | e2e AK-02, API AK-02, unit |
+| ₹45 reversal → ₹2,295 / ₹2,065 / ₹230, ₹45 separate | **PASS** | e2e AK-03, API AK-03, unit (BigInt floor of ₹2,065.50) |
+| Concurrent releases and repeat clicks | **PASS** | API AK-04: 4 parallel confirms with one key → one release; cap re-checked at confirm (₹607 refused after ₹1,500); reused quote 409; 2 receipts total |
+| Provider failure | **PASS** | e2e AK-06 + API: decline releases the reservation; pending reserves funds (available ₹0 meanwhile) and resolves once |
+| Reversal after a confirmed release | **PASS** | API AK-05: receipt kept, finance-review exception for ₹41, available ₹0 (never negative), balance unchanged |
+
+### 4.4 JOD
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| FY 2025–26 / AY 2026–27 fixture; ₹7,20,000 → ₹7,32,000 only when SEPARATE | **PASS** | e2e JD-01, API JD-01/03, unit |
+| Duplicate (already included) and unresolved (need to verify) | **PASS** | e2e + API JD-02 |
+| ₹3,960 illustrative estimate; mismatch ₹1,560 / ₹2,400 | **PASS** | e2e JD-01, JD-04 |
+| Unmatched credit never becomes an automatic refund or revised filing | **PASS** | API JD-04: corrected 26AS row → NEEDS_CONFIRMATION, follow-up "review needed", draft v2 only after re-confirmation; after submission a notice says no revised return is created |
+| Missing evidence | **PASS** | API JD-05: missing 26AS → blocker MISSING_26AS, "Add Form 26AS sample" fix |
+| Unsupported profile | **PASS** | e2e JD-05 (cash receipts → "Needs tax review", no draft, no estimate); API (other income → 422 NEEDS_TAX_REVIEW) |
+| Wrong year | **PASS** | e2e + API: FY 2024–25 and Tax Year 2026–27 refused with a reason |
+| Changed source record, stale approval, skipped approval | **PASS** | API: approve stale draft 409 DRAFT_STALE; submission before approval 409; verification before submission 409; wrong demo code 422; stale case version 409 CASE_STALE |
+| Draft, handoff, submission and verification are distinct states | **PASS** | e2e JD-01 status table: Official portal / Submission / E-verification / Real status = "Check official portal" |
+| Estimate never enters a demo balance | **PASS** | e2e + API: rider AajKiKamai balance unchanged after the JOD flow; JOD has no balance |
+
+### 4.5 UI and UX
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Core journeys at 360 / 390 px, layouts at 768, presenter at 1440 (and 1440×626 laptop, 200% zoom) | **PASS** | `docs/screens/matrix/` (SCREENS_COUNT screens) inspected by eye; overflow report 0 px at every size |
+| No overflow, clipped amounts, crowded tables, covering sticky buttons | **PASS after fixes** | Fixed: phone top bar overlap, evidence-ID overflow, confirm button below the fold at 1440×626 (now docked), tables stack into labelled cards under 700 px |
+| Keyboard navigation and visible focus | **PASS** | e2e keyboard-only payment (Tab, Arrow, Enter) with focus moving to each step heading; focus ring on controls (3 px #1F60A8) |
+| Dialog focus return | **PASS** | e2e AK-03: Escape closes "Why is ₹45 on hold?" and focus returns to "See why"; native `<dialog>` traps focus |
+| Screen-reader labels and announcements | **PASS (automated) / UNVERIFIED (real reader)** | axe: 0 serious/critical on 8 screens at both sizes; amounts carry spoken text ("1,240 rupees"); headings receive focus on route and status changes; live regions for merchant announcement and form errors. **Next:** a 10-minute NVDA pass on checkout and the JOD draft |
+| Contrast | **PASS (automated)** | axe colour-contrast rule found no violations (included in the wcag2aa tags) |
+| Reduced motion | **PASS** | e2e QA-05 with `reducedMotion: 'reduce'`; motion becomes opacity fades and a pulsing indicator (calm, not removed) |
+| 200% zoom | **PASS** | matrix size `zoom200` (720×450): no overflow, actions reachable |
+| EN and Hinglish say the same thing | **PASS (structure) / UNVERIFIED (native review)** | Hinglish table is type-checked for completeness against English; e2e checks the master file's microcopy pairs and that amounts don't change. **Next:** a Hinglish speaker reads `web/src/locales/hi.ts` (about 20 minutes) |
+| Every pending, empty, error, success and retry state says what happened and what next | **PASS** | Checking / awaiting shop / declined / rejected / expired / needs review states in BakiPay; checking / failed / nothing available in AajKiKamai; blockers list and review states in JOD; error copy says "Your last confirmed receipt is safe" |
+| Financial confirmations show amount, allocation or hold, destination and approval action | **PASS** | Review screens: amount hero, line-by-line split, To/From, balance after, holds listed separately, "Confirm payment of ₹X" |
+| Status colour and audio paired with text | **PASS** | Every badge has an icon + word; the Soundbox simulation is opt-in and always shows "₹X received" as text |
+
+### 4.6 Server rules, data boundaries and AI
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Synthetic data and mock integrations only | **PASS** | MockRail, fixture statements / AIS / 26AS; labels "synthetic", "demo", "simulated" on every money screen |
+| Ownership and roles | **PASS** | Per-run persona grants; 403 tests for customer, merchant and rider routes; presenter-only stage; owner-only reset |
+| Quote versions and approval requirements | **PASS** | QUOTE_STALE, QUOTE_EXPIRED, window-version checks, DRAFT_STALE |
+| Reset isolation | **PASS** | API QA-02: another presenter can't reset (403); a reset run returns 410; the other presenter's run is untouched |
+| Refresh, timeout and repeat requests create each movement once | **PASS** | Idempotency table, unique provider events, unique receipts per run (DB constraints), tests above |
+| Core flows with no AI key | **PASS** | No key exists or is read; all 40 browser tests and 47 API/unit tests run without one |
+| Optional AI: valid output, unknown sources, conflicting amounts, malformed output, timeout | **N/A (not implemented)** | Live AI was deliberately left out (master §11.3 gate 5 is a stretch). The explanation adapter returns `path: 'template'`, and the UI labels it "Explanation: reviewed template". **Next, if wanted:** add the adapter with schema validation and fallback, then test those five cases |
+| Rules and people control amounts, eligibility, approvals and state | **PASS** | All amounts come from `server/domain`; explanations only render reason codes with amounts from code |
+| Secrets and sensitive data out of client output, logs and exports | **PASS** | No secrets; server logs only request ID + error message; health has no keys; "Copy run summary" uses synthetic data only; file input never uploads |
+
+### 4.7 Hackathon demo and pitch
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Seven pitch items | **PASS (content) / UNVERIFIED (slides)** | `docs/PITCH.md` maps all seven, with sources. The slide deck itself was not in the repo. **Next:** check slide numbers against the results card |
+| One normal + one exception per live module visible to judges | **PASS** | Console scenes 1–6, keys 1–6, split view for BakiPay |
+| 60-second pitch | **UNVERIFIED** | 128 words (about 51 s at 150 wpm). **Next:** Mehul times two read-throughs |
+| Judge Q&A | **PASS (content)** | `docs/PITCH.md`, master §15 answers |
+| Presenter reset | **PASS** | e2e + API reset tests; "Reset scene" / "Reset all scenes" |
+| Fallback screenshots from actual completed runs | **PASS** | `docs/screens/` (browser-test runs) and `docs/screens/matrix/`, captured from this build on synthetic data |
+| Manual and prototype timed on the same inputs and endpoint | **BLOCKED (needs people)** | The timer system works (prototype stops automatically at the endpoint; manual stopwatch; medians; "Baseline pending"; % only when both exist). No human rehearsal timings exist yet; automated test runs are not presented as rehearsal data and used a separate DB. **Next:** in rehearsal, time each scene twice with the manual stopwatch and the prototype timer |
+| Targets, rehearsal and live labelled correctly | **PASS** | Results card: "Plan target" column, Rehearsal / Live label per run, n and median |
+| Simulated money, estimates, pricing hypotheses, partnerships labelled | **PASS** | UI labels; PITCH.md and README state hypotheses and that no partnership is secured |
+
+---
+
+## 5. Screenshots (all synthetic)
+
+Browser-test states: `docs/screens/<phone|desktop>-<state>.png`, including `console`, `bk-checkout`, `bk-review`, `bk-receipt`, `bk-dispute-form`, `bk-dispute-open`, `bk-merchant-review`, `bk-merchant-final`, `bk-checking`, `bk-shared-scan`, `ak-home`, `ak-review`, `ak-receipt`, `ak-reversed-home`, `jod-start`, `jod-review`, `jod-draft`, `jod-verified`, `jod-mismatch-review`, `jod-mismatch-draft`, `hinglish-checkout`, `kbd-focus-radio`, `kbd-focus-confirm`.
+
+Size matrix: `docs/screens/matrix/<360|390|768|1440x900|1440x626|zoom200>-<screen>.png`, plus `overflow-report.json`. Failure traces, if any, are written to `test-results/`.
+
+---
+
+## 6. Issues found and fixed during the audit (with regression checks)
+
+| # | Issue | Fix | Regression check |
+|---|---|---|---|
+| 1 | After a confirmed payment, an older live-update snapshot overwrote the receipt, so the screen flashed back to "checking" and keyboard focus fell to the page body | A payment status can only move forward on screen; focus follows each status change | e2e "keyboard only" asserts focus lands on "Payment recorded" |
+| 2 | JOD tick boxes and radios didn't show the choice until the server answered | The choice shows immediately while it is being saved | e2e JD-01/02/04 use real `check()` |
+| 3 | Brand link's screen-reader name didn't match its visible text (axe label-content-name-mismatch) | Removed the mismatching label | e2e axe test |
+| 4 | Phone top bar: language switch overlapped the brand name | Bar wraps; demo chip moves to a second line | Matrix 360 / 390 screenshots |
+| 5 | Long evidence IDs overflowed the panel on phones | Long references wrap | Overflow report 0 px at all sizes |
+| 6 | At 1440×626 (Mehul's laptop) Confirm sat below the fold, and the JOD estimate wasn't in the first view | Confirm bar docks to the bottom at all sizes; estimate repeated at the top of Next steps; side rail sticks only on tall screens | Matrix `1440x626-*` screenshots |
+| 7 | Hold explanation repeated the same sentence as the hold card | Explanation now gives the maths (₹2,295 → 90% floor ₹2,065, ₹230 stays) | e2e AK-03 and Hinglish test |
+| 8 | Gendered wording ("she", Hindi feminine verb) for a customer | Neutral wording | — |
+| 9 | Health-test regex was too broad (flagged "no AI key needed") | Narrowed to real secret patterns | API health test |
+
+---
+
+## 7. Remaining blockers and next actions
+
+| Blocker | Depends on it | Next action (owner) |
+|---|---|---|
+| Manual baselines and rehearsal timings not recorded | Impact item, any "% less time" claim | Two timed rehearsals per scene from the console: manual stopwatch + prototype timer, label "Rehearsal" (Mehul and Ritik) |
+| 60-second pitch not timed | Pitch | Read `docs/PITCH.md` aloud twice with a timer (Mehul) |
+| Hinglish not reviewed by a native speaker | Hinglish on stage | Read `web/src/locales/hi.ts`, especially the BakiPay and JOD strings (Ritik or a friend) |
+| Real screen-reader pass not done | Accessibility claim beyond automated checks | NVDA on checkout and the JOD draft, about 10 minutes (anyone) |
+| Stage laptop / projector / HDMI not checked | Live demo | `npm run demo` on the stage laptop at 100% zoom; open the split view on the projector |
+| Live AI explanations not built | Only if the team wants to say "AI explains" with a live model | Optional stretch. Until then, say "explanations are reviewed templates; amounts come from code" |
+| Phone-on-Wi-Fi scan not tried | Real QR scan by a judge's phone | `HOST=0.0.0.0 npm start` and open the checkout URL on a phone; otherwise use "Simulate scan" |

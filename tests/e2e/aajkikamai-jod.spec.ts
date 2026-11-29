@@ -112,7 +112,7 @@ test.describe('JOD', () => {
     await expect(sum).toContainText('₹43,920');
     await expect(page.getByText('ITR-4 · Section 44AD (demo)')).toBeVisible();
     await seeMoney(page, '₹3,960');
-    await expect(page.getByText('Estimated refund (illustrative)')).toBeVisible();
+    await expect(page.getByText('Estimated refund (illustrative)')).toHaveCount(2); // filing summary + next-steps panel
     await shot(page, info, 'jod-draft', true);
     // approval first; nothing else is offered before it
     await expect(page.getByRole('button', { name: 'Simulate submission (demo)' })).toHaveCount(0);
