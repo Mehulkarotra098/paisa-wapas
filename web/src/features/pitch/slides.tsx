@@ -185,8 +185,9 @@ function BakiPay() {
       </div>
       <In d={980} className="pd-chips">
         <Status kind="hold">Above ₹2,000 waits for the shop to approve the exact quote</Status>
-        <Status kind="done">Cash reported by the customer, confirmed or disputed by the shop</Status>
-        <Status kind="done">Same request twice → one payment, one receipt</Status>
+        <Status kind="done">"I paid cash": the shop confirms or disputes; Due now changes only on confirmation</Status>
+        <Status kind="sent">Reminders at 30 min, 2 h, then daily until the shop answers</Status>
+        <Status kind="done">Scan the QR with any phone to pay; the soundbox speaks Hindi, English or Marathi</Status>
       </In>
     </div>
   );
@@ -376,7 +377,7 @@ function Trust() {
         <In d={1480} className="pd-card pd-card-quiet">
           <p className="pd-card-k">Tested</p>
           <p className="pd-body">
-            <strong>68</strong> unit + API tests, <strong>49</strong> browser tests on phone and desktop with accessibility scans. On the live link, 10 identical payments at once → <strong>1</strong> receipt.
+            <strong>88</strong> unit + API tests and <strong>37</strong> browser scenarios on phone and desktop, with accessibility scans. On the live link, 10 identical payments at once → <strong>1</strong> receipt.
           </p>
         </In>
       </div>
@@ -441,7 +442,7 @@ function Demo() {
           <li className="pd-in pd-road-now" style={{ ['--d' as string]: '260ms' }}>
             <span className="pd-road-tag">Built</span>
             <strong>BakiPay · AajKiKamai · JOD + Raksha</strong>
-            <span>Live link, test mode, no real money moves. We time the same task manually and in the prototype on the Result tab.</span>
+            <span>Live link in test mode: no real money moves. Customer and merchant sites, a customer book, a talking soundbox. We time the same task manually and in the prototype on the Result tab.</span>
           </li>
           <li className="pd-in" style={{ ['--d' as string]: '420ms' }}>
             <span className="pd-road-tag">Phase 2</span>
