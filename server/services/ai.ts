@@ -4,8 +4,9 @@ import { readState } from '../db.js';
 import { hasGrant, type Session } from '../infra.js';
 import type { Ctx } from '../context.js';
 import { activeRun } from './demo.js';
+import { readAk } from './aajkikamai.js';
 import { cashHeld, ensureShape, openCurrent, openOld, suggest, unreservedCustomer, type BakiState } from '../domain/bakipay.js';
-import { displayStatus, summary, type AkState } from '../domain/aajkikamai.js';
+import { displayStatus, summary } from '../domain/aajkikamai.js';
 import { reconcile, type JodState } from '../domain/jod.js';
 import { DECISIONS, type Decision, type LineRequest, type LineWriter } from '../adapters/llm.js';
 
@@ -72,7 +73,7 @@ async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decis
 
   if (!hasGrant(s, runId, 'rider:imran')) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
   if (decision === 'ak-release') {
-    const doc = (await readState<AkState>(ctx.db, runId, 'aajkikamai')).doc;
+    const doc = (await readAk(ctx, runId)).doc;
     const sum = summary(doc);
     const rows = doc.payouts.map((p) => ({ name: doc.platforms[p.platform].name, amount: p.expectedPaise, d: displayStatus(doc, p) }));
     const rel = Object.values(doc.releases).find((r) => r.status === 'CONFIRMED');

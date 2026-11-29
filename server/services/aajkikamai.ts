@@ -18,6 +18,7 @@ import {
   nextAction,
   platformStatusCheck,
   refreshFromPlatform,
+  seedAk,
   summary,
   validateReleaseAmount,
   type AkEvent,
@@ -28,6 +29,27 @@ import {
   type ReleaseQuote,
 } from '../domain/aajkikamai.js';
 import { explain } from '../adapters/explain.js';
+
+/**
+ * Reads this run's AajKiKamai state. A run started before the next-morning payout version still holds
+ * the earlier weekly-payout document; it is replaced in place with the current fixture (once, inside a
+ * transaction) instead of failing, so an old browser session keeps working after a deploy.
+ */
+export async function readAk(ctx: Ctx, runId: string): Promise<{ version: number; doc: AkState }> {
+  const st = await readState<AkState>(ctx.db, runId, M);
+  if (isCurrentAk(st.doc)) return st;
+  return tx(ctx.db, async () => {
+    const cur = await readState<AkState>(ctx.db, runId, M);
+    if (isCurrentAk(cur.doc)) return cur;
+    const fresh = seedAk(cur.doc?.variant === 'reversed' ? 'reversed' : 'normal');
+    const version = await writeState(ctx.db, runId, M, cur.version, fresh);
+    await logEvent(ctx.db, runId, 'system', 'STATE_UPGRADED', { module: M });
+    return { version, doc: fresh };
+  });
+}
+function isCurrentAk(doc: Partial<AkState> | null | undefined): boolean {
+  return Boolean(doc && Array.isArray(doc.payouts) && doc.platforms && doc.accounts && Array.isArray(doc.bankCredits) && doc.seq);
+}
 
 const M = 'aajkikamai';
 const RIDER = 'rider:imran' as const;
@@ -98,7 +120,7 @@ function releaseView(s: AkState, r: Release) {
 export async function riderView(ctx: Ctx, s: Session, runId: string) {
   const run = await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
-  const { doc } = await readState<AkState>(ctx.db, runId, M);
+  const { doc } = await readAk(ctx, runId);
   const sum = summary(doc);
   const offer = earlyReleaseOffer(doc);
   const releases = Object.values(doc.releases).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -174,7 +196,7 @@ export async function openPayout(ctx: Ctx, s: Session, runId: string, payoutId: 
   await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const out = await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const p = findPayout(doc, payoutId);
     const d = displayStatus(doc, p);
@@ -202,7 +224,7 @@ export async function checkPayoutStatus(ctx: Ctx, s: Session, runId: string, pay
   await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const out = await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const p = findPayout(doc, payoutId);
     const check = platformStatusCheck(doc, p);
@@ -228,7 +250,7 @@ export async function refreshDestination(ctx: Ctx, s: Session, runId: string, pa
   await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
   const out = await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const p = findPayout(doc, payoutId);
     refreshFromPlatform(doc, p.platform);
@@ -246,7 +268,7 @@ export async function refreshDestination(ctx: Ctx, s: Session, runId: string, pa
 /** Applies a platform or bank event exactly once: the database claim on the event id comes first, inside the same transaction. */
 export async function applyAkEvent(ctx: Ctx, runId: string, ev: AkEvent, actor: string) {
   const out = await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     if (!(await claimProviderEvent(ctx.db, runId, ev.id, ev.type)))
       return {
         applied: false,
@@ -373,7 +395,7 @@ export async function createReleaseQuote(ctx: Ctx, s: Session, runId: string, bo
   const amount = body.amountPaise;
   if (typeof amount !== 'number' || !Number.isSafeInteger(amount)) throw new AppError('AMOUNT_INVALID', 422, 'Enter a whole rupee amount.');
   return await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const platform = (typeof body.platform === 'string' ? body.platform : earlyReleaseOffer(doc)?.platform) as PlatformId | undefined;
     if (!platform || !PLATFORM_IDS.includes(platform)) throw new AppError('EARLY_RELEASE_UNAVAILABLE', 422, 'No platform offers an early release right now.');
@@ -439,7 +461,7 @@ export async function confirmRelease(ctx: Ctx, s: Session, runId: string, body: 
   const created = await tx(ctx.db, async () => {
     const replay = await findCommand(ctx.db, runId, 'ak.release', idempotencyKey, payload);
     if (replay) return { id: replay, replayed: true };
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const q = doc.quotes[quoteId];
     if (!q) throw new AppError('QUOTE_NOT_FOUND', 404, 'Review the release again.');
@@ -483,12 +505,12 @@ export async function confirmRelease(ctx: Ctx, s: Session, runId: string, body: 
 }
 
 async function current(ctx: Ctx, runId: string, id: string) {
-  const doc = (await readState<AkState>(ctx.db, runId, M)).doc;
+  const doc = (await readAk(ctx, runId)).doc;
   return releaseView(doc, doc.releases[id]);
 }
 
 async function processRelease(ctx: Ctx, runId: string, id: string) {
-  const r = (await readState<AkState>(ctx.db, runId, M)).doc.releases[id];
+  const r = (await readAk(ctx, runId)).doc.releases[id];
   if (r.status !== 'PROCESSING' || !r.providerRef) return;
   let outcome: string;
   let amount = r.amountPaise;
@@ -514,7 +536,7 @@ async function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: str
     return;
   }
   await tx(ctx.db, async () => {
-    const st = await readState<AkState>(ctx.db, runId, M);
+    const st = await readAk(ctx, runId);
     const doc = st.doc;
     const r = doc.releases[id];
     if (r.status !== 'PROCESSING' || !r.providerRef) return;
@@ -563,7 +585,7 @@ async function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: str
 export async function getRelease(ctx: Ctx, s: Session, runId: string, id: string) {
   await activeRun(ctx.db, runId);
   requireGrant(s, runId, RIDER);
-  const r = (await readState<AkState>(ctx.db, runId, M)).doc.releases[id];
+  const r = (await readAk(ctx, runId)).doc.releases[id];
   if (!r) throw new AppError('NOT_FOUND', 404, 'Release not found.');
   if (r.status === 'PROCESSING' && r.providerRef) {
     const res = await ctx.rail.query(runId, r.providerRef);
