@@ -48,7 +48,7 @@ Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwr
 
 ### The public link (Vercel + Neon)
 
-**https://paisa-wapas.vercel.app** — anyone can open it. Same app, same synthetic data and mock rails; nothing real moves.
+**https://paisa-wapas.vercel.app** — anyone can open it. Source: **https://github.com/Mehulkarotra098/paisa-wapas** (every push to `master` deploys to production through Vercel's Git integration; other branches get preview links). Same app, same synthetic data and mock rails; nothing real moves.
 
 - **Hosting:** Vercel team `uscale1`, project `paisa-wapas`. One Node 22 function in **Singapore (sin1)** serves `/api`; the built UI is static.
 - **Database:** **Neon Postgres** (`paisa-wapas-db`, AWS ap-southeast-1, Singapore), connected through the Vercel Marketplace, which sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`. Every visitor and every server instance shares it, so a scene started on one request is there on the next. Tables are created on first use under a lock; `npm run db:migrate` does the same by hand and prints the tables.
