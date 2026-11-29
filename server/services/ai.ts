@@ -4,7 +4,7 @@ import { readState } from '../db.js';
 import { hasGrant, type Session } from '../infra.js';
 import type { Ctx } from '../context.js';
 import { activeRun } from './demo.js';
-import { openCurrent, openDispute, openOld, suggest, type BakiState } from '../domain/bakipay.js';
+import { cashHeld, ensureShape, openCurrent, openOld, suggest, unreservedCustomer, type BakiState } from '../domain/bakipay.js';
 import { summary, type AkState } from '../domain/aajkikamai.js';
 import { reconcile, type JodState } from '../domain/jod.js';
 import { DECISIONS, type Decision, type LineRequest, type LineWriter } from '../adapters/llm.js';
@@ -15,16 +15,17 @@ const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateStrin
 /** Builds the prompt (master §10.3), the allowed amounts and the canned line (§10.5) from code-computed numbers only. */
 async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decision, ref: string): Promise<LineRequest | null> {
   if (decision === 'baki-suggest' || decision === 'baki-dispute') {
-    const doc = (await readState<BakiState>(ctx.db, runId, 'bakipay')).doc;
+    const doc = ensureShape((await readState<BakiState>(ctx.db, runId, 'bakipay')).doc);
     if (decision === 'baki-suggest') {
       const co = doc.checkouts[ref];
       if (!co) throw new AppError('NOT_FOUND', 404, 'Checkout not found.');
       if (!hasGrant(s, runId, `customer:${co.customerId}`) && !hasGrant(s, runId, 'merchant:sharma')) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
       const c = doc.customers[co.customerId];
-      const dispute = openDispute(doc, c.id);
-      const sug = suggest(c, Boolean(dispute), doc.corrections.some((x) => x.customerId === c.id));
+      const held = cashHeld(doc, c.id);
+      const free = unreservedCustomer(doc, c);
+      const sug = suggest(free, held, Object.values(doc.cashReports).some((x) => x.customerId === c.id && x.status === 'CONFIRMED'));
       if (!sug) return null;
-      const today = openCurrent(c);
+      const today = openCurrent(free);
       const old = openOld(c);
       const total = today + old;
       const canned = {
@@ -43,15 +44,15 @@ async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decis
           'You write one line for a kirana customer in Mumbai, in Hinglish, polite and human.',
           `Context: the customer is ${payer} (pays-in-full / pays-in-parts / defaulter).`,
           `Today's bill: ${inr(today)}. Pending udhaar: ${inr(old)}.`,
-          `The system suggests: ${inr(sug.amountPaise)}${dispute ? ' (today only, while the shop checks a cash claim)' : ''}.`,
+          `The system suggests: ${inr(sug.amountPaise)}${held ? ' (today only, while the shop checks a cash payment the customer reported)' : ''}.`,
           'Write ONE line (max 20 words) that makes the suggestion. Do not invent amounts.',
           "Do not mention AI, algorithms, or the shop's ledger. Output only the line.",
         ].join('\n'),
       };
     }
-    const d = doc.disputes[ref];
-    if (!d) throw new AppError('NOT_FOUND', 404, 'Dispute not found.');
-    if (!hasGrant(s, runId, 'merchant:sharma') && !hasGrant(s, runId, `customer:${d.customerId}`)) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
+    const d = doc.cashReports[ref];
+    if (!d) throw new AppError('NOT_FOUND', 404, 'Cash report not found.');
+    if (!hasGrant(s, runId, 'merchant:sharma') && !hasGrant(s, runId, 'cashier:raju') && !hasGrant(s, runId, `customer:${d.customerId}`)) throw new AppError('FORBIDDEN', 403, 'Not allowed.');
     const c = doc.customers[d.customerId];
     const rows = c.items.filter((i) => i.kind === 'OLD' && i.openPaise > 0).sort((a, b) => a.date.localeCompare(b.date));
     const total = rows.reduce((n, i) => n + i.openPaise, 0);
@@ -63,7 +64,7 @@ async function buildRequest(ctx: Ctx, s: Session, runId: string, decision: Decis
       prompt: [
         'Turn these ledger rows into ONE plain-language sentence in Hinglish:',
         text,
-        `The customer disputes ${inr(d.amountPaise)}. Do not take sides. State what the`,
+        `The customer reports paying ${inr(d.amountPaise)} in cash. Do not take sides. State what the`,
         'ledger shows, in one sentence, max 25 words. Output only the sentence.',
       ].join('\n'),
     };

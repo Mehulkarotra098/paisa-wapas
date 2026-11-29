@@ -13,7 +13,7 @@ export function opaqueId(prefix: string, len = 10): string {
 }
 
 /* ---------------- sessions ---------------- */
-export type Persona = `customer:${string}` | 'merchant:sharma' | 'rider:imran';
+export type Persona = `customer:${string}` | 'merchant:sharma' | 'cashier:raju' | 'rider:imran';
 export interface Grant {
   runId: string;
   persona: Persona;

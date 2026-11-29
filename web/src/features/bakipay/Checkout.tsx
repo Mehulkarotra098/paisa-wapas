@@ -7,7 +7,6 @@ import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import {
   AppShell,
-  Badge,
   ErrorState,
   Icon,
   InlineError,
@@ -15,14 +14,14 @@ import {
   Money,
   Notice,
   PageHeading,
-  SimulationNote,
   fmtDate,
   inr,
   isEmbedded,
 } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
 import { AILine } from '../../components/ailine';
-import type { Checkout, Payment, Quote } from './types';
+import type { CashReport, Checkout, Payment, Quote } from './types';
+import { CashCard, CashReportForm, NoticeList } from './cash';
 import type { Key } from '../../locales/en';
 
 type Choice = 'TODAY' | 'FULL' | 'PARTIAL';
@@ -46,7 +45,8 @@ export function CheckoutPage() {
   const [showItems, setShowItems] = useState(false);
   const [custom, setCustom] = useState<string | null>(null);
   const [customErr, setCustomErr] = useState<string | null>(null);
-  const [wrongOpen, setWrongOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
+  const [sentRef, setSentRef] = useState<string | null>(null);
   const [later, setLater] = useState(false);
   const keyRef = useRef<string | null>(null);
 
@@ -233,7 +233,8 @@ export function CheckoutPage() {
           <PageHeading ref={headRef} eyebrow={co.merchant.name}>
             {t('baki.scanTitle')}
           </PageHeading>
-          <ScanQr value={co.checkoutRef} />
+          <ScanQr value={`${location.origin}/bakipay/checkout/${co.checkoutRef}`} />
+          <p className="small cash-ref">{`${location.host}/bakipay/checkout/${co.checkoutRef}`}</p>
           <p className="small muted">{t('baki.scanHint')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={() => setScanned(true)}>
             <Icon name="qr" size={18} /> {t('console.simulateScan')}
@@ -245,8 +246,23 @@ export function CheckoutPage() {
 
   const L = co.ledger;
   const sug = co.suggestion;
-  const lastCorrection = co.corrections[co.corrections.length - 1];
-  const rejected = co.lastDispute && co.lastDispute.status === 'REJECTED' ? co.lastDispute : null;
+  const waiting = co.cash.waiting;
+  const lastCash = co.cash.lastConfirmed;
+  // "was ₹1,150" only while the confirmed cash is the latest change to old dues
+  const struck = lastCash && waiting.length === 0 && lastCash.oldAfterPaise === L.openOldPaise && lastCash.oldBeforePaise !== L.openOldPaise ? lastCash : null;
+  const latestResolved = co.cash.reports[0] && ['CONFIRMED', 'DECLINED'].includes(co.cash.reports[0].status) && waiting.length === 0 ? co.cash.reports[0] : null;
+  const openCash = () => {
+    setNotice(null);
+    setErr(null);
+    setLater(false);
+    setSentRef(null);
+    setCashOpen(true);
+  };
+  const cashSent = (r: CashReport) => {
+    setCashOpen(false);
+    setSentRef(r.id);
+    void res.reload();
+  };
   const split = (amount: number) => ({ today: Math.min(amount, L.openCurrentPaise), old: Math.max(0, amount - L.openCurrentPaise) });
   const lastConfirmed = co.payments.find((x) => x.status === 'CONFIRMED');
 
@@ -268,6 +284,23 @@ export function CheckoutPage() {
               <h2 id="bal-h" className="sr-only">
                 {t('baki.balanceHeading')}
               </h2>
+              <div className="cash-balance">
+                <div className="cash-balance-row">
+                  <span className="label">{t('cash.dueNow')}</span>
+                  <Money paise={co.balance.dueNowPaise} className="cash-due" strong />
+                </div>
+                {co.balance.cashAwaitingPaise > 0 && (
+                  <>
+                    <div className="cash-balance-row">
+                      <span className="label">
+                        <Icon name="clock" size={16} /> {t('cash.awaiting')}
+                      </span>
+                      <Money paise={co.balance.cashAwaitingPaise} className="cash-awaiting-amount" />
+                    </div>
+                    <p className="small muted">{t('cash.leftIfConfirmed', { amount: co.balance.leftIfConfirmedPaise })}</p>
+                  </>
+                )}
+              </div>
               <div className="spread">
                 <span className="label">{t('baki.aaj')}</span>
                 <Money paise={L.openCurrentPaise} className="choice-amount" strong />
@@ -275,9 +308,9 @@ export function CheckoutPage() {
               <div className="spread" style={{ alignItems: 'flex-end' }}>
                 <span className="label">{t('baki.baki')}</span>
                 <span className="stack-sm" style={{ alignItems: 'flex-end', gap: 0 }}>
-                  {lastCorrection && !co.dispute && (
-                    <s className="money muted" aria-label={t('baki.wasAria', { amount: inr(lastCorrection.oldBeforePaise) })}>
-                      {inr(lastCorrection.oldBeforePaise)}
+                  {struck && (
+                    <s className="money muted" aria-label={t('baki.wasAria', { amount: inr(struck.oldBeforePaise) })}>
+                      {inr(struck.oldBeforePaise)}
                     </s>
                   )}
                   <Money paise={L.openOldPaise} className="hero-amount" strong />
@@ -318,29 +351,40 @@ export function CheckoutPage() {
                       </tbody>
                     </table>
                   )}
+                  {showItems && co.options.cash.available && !cashOpen && (
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={openCash} style={{ paddingLeft: 0 }}>
+                      {t('cash.ledgerLink')}
+                    </button>
+                  )}
                 </div>
               )}
             </section>
 
-            {co.dispute && (
-              <div className="hold-card" role="status">
-                <div className="spread">
-                  <strong>{t('baki.holdTitle', { amount: inr(co.dispute.amountPaise) })}</strong>
-                  <Badge tone="warn">{t('status.held')}</Badge>
-                </div>
-                <p>{t('baki.holdBody', { name: co.customer.name, date: co.dispute.claimedDate || t('baki.someDay'), note: co.dispute.note })}</p>
-                <p className="small">{t('baki.holdNext', { today: inr(L.openCurrentPaise), after: inr(co.dispute.oldBeforePaise - co.dispute.amountPaise) })}</p>
-              </div>
+            <div aria-live="polite" className="sr-only">
+              {sentRef ? t('cash.sentLive', { ref: sentRef }) : ''}
+            </div>
+            {waiting.map((r) => (
+              <CashCard key={r.id} r={r} side="customer" viewer={{ persona: `customer:${co.customer.id}` }} title={r.status === 'DISPUTED' ? t('cash.disputedTitle') : t('cash.reportedTitle')}>
+                <p className="small">{r.status === 'DISPUTED' ? t('cash.disputedBody') : t('cash.waitingBody')}</p>
+              </CashCard>
+            ))}
+            {latestResolved && (
+              <CashCard
+                r={latestResolved}
+                side="customer"
+                viewer={{ persona: `customer:${co.customer.id}` }}
+                title={latestResolved.status === 'CONFIRMED' ? t('cash.confirmedTitle', { amount: latestResolved.amountPaise }) : t('cash.declinedTitle')}
+              >
+                <p className="small">{latestResolved.status === 'CONFIRMED' ? t('cash.confirmedBody') : t('cash.declinedBody')}</p>
+              </CashCard>
             )}
-            {!co.dispute && lastCorrection && (
-              <Notice tone="ok" title={t('baki.correctionDoneTitle')} live>
-                <p>{t('baki.correctionDoneBody', { amount: inr(lastCorrection.amountPaise), before: inr(lastCorrection.oldBeforePaise), after: inr(lastCorrection.oldAfterPaise) })}</p>
-              </Notice>
-            )}
-            {!co.dispute && rejected && !lastCorrection && (
-              <Notice tone="warn" title={t('baki.claimRejectedTitle')} live>
-                <p>{t('baki.claimRejectedBody', { reason: rejected.reason ?? '', old: inr(L.openOldPaise) })}</p>
-              </Notice>
+            {co.notifications.length > 0 && (
+              <section className="panel panel-tight stack-sm" aria-labelledby="upd-h">
+                <h2 id="upd-h" className="small">
+                  {t('cash.updates')}
+                </h2>
+                <NoticeList items={co.notifications.slice(0, 3)} />
+              </section>
             )}
             {notice && (
               <div role="alert">
@@ -355,13 +399,21 @@ export function CheckoutPage() {
                 <p>{t('baki.allClearBody')}</p>
               </Notice>
             ) : (
-              sug && (
+              !sug ? (
+                co.options.cash.available && !cashOpen && (
+                  <div className="link-row">
+                    <button type="button" className="btn btn-quiet btn-sm" aria-controls="cash-panel" onClick={openCash}>
+                      {t('cash.iPaidCash')}
+                    </button>
+                  </div>
+                )
+              ) : (
                 <>
                   <AILine
                     runId={co.runId}
                     decision="baki-suggest"
                     aiRef={co.checkoutRef}
-                    version={`${L.ledgerVersion}-${co.dispute?.id ?? ''}-${sug.amountPaise}`}
+                    version={`${L.ledgerVersion}-${waiting.map((r) => r.id).join('.')}-${sug.amountPaise}`}
                     lang="hi-Latn"
                     gloss={t(`baki.sug.${sug.reasonCode}` as Key, {
                       name: co.customer.name,
@@ -400,9 +452,9 @@ export function CheckoutPage() {
                         {t('baki.optPartial')}
                       </button>
                     )}
-                    {!co.dispute && L.openOldPaise > 0 && (
-                      <button type="button" className="btn btn-quiet btn-sm" aria-expanded={wrongOpen} aria-controls="wrong-panel" onClick={() => setWrongOpen((v) => !v)}>
-                        {t('baki.thisIsWrong')}
+                    {co.options.cash.available && (
+                      <button type="button" className="btn btn-quiet btn-sm" aria-expanded={cashOpen} aria-controls="cash-panel" onClick={() => (cashOpen ? setCashOpen(false) : openCash())}>
+                        {t('cash.iPaidCash')}
                       </button>
                     )}
                     <button type="button" className="btn btn-quiet btn-sm" onClick={() => {
@@ -442,14 +494,17 @@ export function CheckoutPage() {
               </div>
             )}
 
-            {wrongOpen && !co.dispute && (
-              <WrongPanel
-                co={co}
-                onDone={() => {
-                  setWrongOpen(false);
-                  void res.reload();
-                }}
-              />
+            {cashOpen && (
+              <div id="cash-panel">
+                <CashReportForm
+                  runId={co.runId}
+                  target={{ checkoutRef: co.checkoutRef }}
+                  shopName={co.merchant.name}
+                  defaultAmount={co.customer.payerType === 'PARTS' ? '500' : ''}
+                  onSent={cashSent}
+                  onCancel={() => setCashOpen(false)}
+                />
+              </div>
             )}
             <InlineError error={err} />
           </>
@@ -521,7 +576,7 @@ export function CheckoutPage() {
                   <p>{t('baki.approvalNeededBody', { threshold: inr(co.thresholdPaise) })}</p>
                 </Notice>
               )}
-              <SimulationNote />
+              <p className="small muted">{t('baki.testNote')}</p>
             </section>
             <InlineError error={err} />
             <div className="action-bar sticky-mobile">
@@ -546,78 +601,13 @@ function ScanQr({ value }: { value: string }) {
   const { t } = useI18n();
   const [svg, setSvg] = useState('');
   useEffect(() => {
-    QRCode.toString(value, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#002E6E', light: '#FFFFFF' } })
+    const css = getComputedStyle(document.documentElement);
+    const dark = css.getPropertyValue('--navy').trim() || 'black';
+    QRCode.toString(value, { type: 'svg', margin: 2, errorCorrectionLevel: 'M', color: { dark, light: '#ffffffff' } })
       .then(setSvg)
       .catch(() => setSvg(''));
   }, [value]);
   return <div className="qr-big" role="img" aria-label={t('console.qrAria')} dangerouslySetInnerHTML={{ __html: svg }} />;
-}
-
-function WrongPanel({ co, onDone }: { co: Loaded; onDone: () => void }) {
-  const { t } = useI18n();
-  const [amount, setAmount] = useState(co.customer.payerType === 'PARTS' ? '500' : '');
-  const [otherDay, setOtherDay] = useState<string | null>(null);
-  const [notSure, setNotSure] = useState(false);
-  const [fieldErr, setFieldErr] = useState<string | null>(null);
-  const [err, setErr] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const send = async (date: string, note: string) => {
-    const p = parseWholeRupees(amount);
-    if (p === null) return setFieldErr(t('baki.partialInvalid'));
-    setFieldErr(null);
-    setBusy(true);
-    setErr(null);
-    try {
-      await post(`/runs/${co.runId}/bakipay/disputes`, { checkoutRef: co.checkoutRef, amountPaise: p, claimedDate: date, note });
-      onDone();
-    } catch (e) {
-      setErr(e as ApiError);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <section id="wrong-panel" className="panel stack-sm" aria-labelledby="wrong-h">
-      <h2 id="wrong-h">{t('baki.wrongTitle')}</h2>
-      <div className="field">
-        <label htmlFor="cash-amt">{t('baki.cashAmount')}</label>
-        <input id="cash-amt" className="input input-money" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={fieldErr ? true : undefined} aria-describedby="cash-err" />
-        <span id="cash-err" className="field-error" aria-live="polite">
-          {fieldErr}
-        </span>
-      </div>
-      <p className="label">{t('baki.wrongWhen', { amount: amount ? `₹${amount}` : '' })}</p>
-      <div className="row" style={{ gap: 8 }}>
-        <button type="button" className="chip-btn" disabled={busy} onClick={() => send(t('baki.chipTuesday'), t('baki.chipCashNote'))}>
-          {t('baki.chipTuesdayCash')}
-        </button>
-        <button type="button" className="chip-btn" disabled={busy} onClick={() => setOtherDay('')}>
-          {t('baki.chipAnotherDay')}
-        </button>
-        <button type="button" className="chip-btn" disabled={busy} onClick={() => setNotSure(true)}>
-          {t('baki.chipNotSure')}
-        </button>
-      </div>
-      {otherDay !== null && (
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <div className="field" style={{ flex: 1 }}>
-            <label htmlFor="cash-date">{t('baki.cashDate')}</label>
-            <input id="cash-date" className="input" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} />
-          </div>
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => send(otherDay, t('baki.chipCashNote'))}>
-            {t('baki.cashSubmit')}
-          </button>
-        </div>
-      )}
-      {notSure && (
-        <Notice tone="info">
-          <p>{t('baki.notSureBody', { today: inr(co.ledger.openCurrentPaise) })}</p>
-        </Notice>
-      )}
-      <p className="small muted">{t('baki.cashWhatHappens')}</p>
-      <InlineError error={err} />
-    </section>
-  );
 }
 
 function ResultView({ co, p, headRef, onStartOver }: { co: Loaded; p: Payment; headRef: React.Ref<HTMLHeadingElement>; onStartOver: () => void }) {

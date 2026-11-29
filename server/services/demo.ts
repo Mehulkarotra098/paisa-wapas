@@ -27,7 +27,7 @@ export async function activeRun(db: Db, runId: string): Promise<RunRow> {
 }
 
 function personasFor(scene: SceneKey): Persona[] {
-  if (scene === 'bakipay') return [...CUSTOMER_IDS.map((c) => `customer:${c}` as Persona), 'merchant:sharma'];
+  if (scene === 'bakipay') return [...CUSTOMER_IDS.map((c) => `customer:${c}` as Persona), 'merchant:sharma', 'cashier:raju'];
   return ['rider:imran'];
 }
 
@@ -114,7 +114,7 @@ export async function grantPersona(ctx: Ctx, s: Session, body: { checkoutRef?: u
   }
   if (typeof body.runId !== 'string' || typeof body.persona !== 'string') throw new AppError('BAD_REQUEST', 400, 'Choose a demo persona.');
   const run = await activeRun(ctx.db, body.runId);
-  const allowed = run.scene === 'bakipay' ? ['merchant:sharma'] : ['rider:imran'];
+  const allowed = run.scene === 'bakipay' ? ['merchant:sharma', 'cashier:raju'] : ['rider:imran'];
   if (!allowed.includes(body.persona)) throw new AppError('PERSONA_NOT_IN_SCENE', 403, 'That persona is not part of this scene.');
   const persona = body.persona as Persona;
   if (!s.grants.some((g) => g.runId === run.id && g.persona === persona)) s.grants.push({ runId: run.id, persona });

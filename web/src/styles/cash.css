@@ -1,0 +1,289 @@
+/* bk-cash-confirm: two-sided cash confirmation (BakiPay). Namespaced, uses the shared tokens only. */
+
+.cash-balance {
+  display: grid;
+  gap: 2px;
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--divider);
+}
+.cash-balance-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.cash-balance-row .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cash-due {
+  font-size: 1.75rem;
+  font-weight: 750;
+  color: var(--navy);
+  letter-spacing: -0.02em;
+}
+.cash-awaiting-amount {
+  font-weight: 700;
+  color: var(--warn-fg);
+}
+
+/* status chip: icon + words, never colour alone */
+.cash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.cash-chip svg {
+  flex: none;
+}
+.cash-chip-pending {
+  color: var(--warn-fg);
+  background: var(--warn-bg);
+}
+.cash-chip-disputed {
+  color: var(--bad-fg);
+  background: var(--bad-bg);
+  border-style: dashed;
+}
+.cash-chip-confirmed {
+  color: var(--ok-fg);
+  background: var(--ok-bg);
+}
+.cash-chip-declined {
+  color: var(--text-2);
+  background: var(--surface);
+}
+
+.cash-card {
+  background: var(--surface);
+  border: 1px solid var(--divider);
+  border-left: 4px solid var(--warn-line);
+  border-radius: var(--r-panel);
+  padding: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  box-shadow: var(--shadow);
+}
+.cash-card[data-status='DISPUTED'] {
+  border-left-color: var(--bad-line);
+}
+.cash-card[data-status='CONFIRMED'] {
+  border-left-color: var(--gold);
+}
+.cash-card[data-status='DECLINED'] {
+  border-left-color: var(--input-border);
+}
+.cash-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.cash-card-head h2,
+.cash-card-head h3 {
+  margin: 0;
+  font-size: var(--fs-h2);
+}
+.cash-amount {
+  font-size: clamp(2rem, 1.6rem + 1.6vw, 2.6rem);
+  font-weight: 760;
+  color: var(--navy);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.cash-ref {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--navy);
+  letter-spacing: 0.02em;
+}
+.cash-meta {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, max-content) 1fr;
+  gap: 6px var(--s3);
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.cash-meta dt {
+  color: var(--text-2);
+}
+.cash-meta dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cash-lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cash-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  font-variant-numeric: tabular-nums;
+}
+.cash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.cash-actions .btn {
+  flex: 1 1 12rem;
+}
+.cash-when {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.cash-when legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.cash-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--divider);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.cash-radio:has(input:checked) {
+  border-color: var(--navy);
+  background: var(--info-bg);
+}
+.cash-radio input {
+  margin-top: 3px;
+  accent-color: var(--navy);
+}
+.cash-inbox {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.cash-inbox li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  align-items: start;
+  font-size: 0.9375rem;
+}
+.cash-inbox li svg {
+  grid-row: span 2;
+  margin-top: 2px;
+}
+.cash-inbox time {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.cash-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--navy);
+  background: var(--info-bg);
+  color: var(--navy);
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .cash-meta {
+    grid-template-columns: 1fr;
+    gap: 0 0;
+  }
+  .cash-meta dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* customer book */
+.book-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+}
+.book-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.book-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--divider);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.book-chip[aria-pressed='true'] {
+  border-color: var(--navy);
+  background: var(--info-bg);
+  color: var(--navy);
+}
+.book-chip:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.book-chip-n {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--evidence);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.book-name {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: var(--navy);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+  text-align: left;
+}
+.book-name:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.book-statement {
+  font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  font-size: 0.8125rem;
+  white-space: pre;
+}

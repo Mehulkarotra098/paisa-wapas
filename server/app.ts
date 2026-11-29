@@ -135,6 +135,7 @@ export function createApp(opts: AppOptions) {
       demo.requireOwner(req.session, run);
       const action = req.body?.action;
       if (action === 'ramesh-balance-change' && run.scene === 'bakipay') await baki.injectBalanceChange(ctx, run.id);
+      else if (typeof action === 'string' && action.startsWith('cash-clock-') && run.scene === 'bakipay') await baki.advanceClock(ctx, run.id, action);
       else if (action === 'reverse-4821' && run.scene === 'ak-normal') await ak.injectReversal(ctx, run.id);
       else if (action === 'zomato-26as-update' && run.scene === 'jod-mismatch') await jod.injectZomatoUpdate(ctx, run.id);
       else throw new AppError('BAD_REQUEST', 400, 'That control does not apply to this scene.');
@@ -187,9 +188,20 @@ export function createApp(opts: AppOptions) {
   );
   api.get('/runs/:runId/bakipay/payments/:id', wrap((req) => baki.getPayment(ctx, req.session, req.params.runId, req.params.id)));
   api.post('/runs/:runId/bakipay/payments/:id/merchant-review', wrap((req) => baki.merchantReview(ctx, req.session, req.params.runId, req.params.id, req.body ?? {})));
-  api.post('/runs/:runId/bakipay/disputes', wrap((req, res) => (res.status(201), baki.createDispute(ctx, req.session, req.params.runId, req.body ?? {}))));
-  api.post('/runs/:runId/bakipay/disputes/:id/review', wrap((req) => baki.reviewDispute(ctx, req.session, req.params.runId, req.params.id, req.body ?? {})));
+  api.post('/runs/:runId/bakipay/cash-reports/preview', wrap((req) => baki.previewCash(ctx, req.session, req.params.runId, req.body ?? {})));
+  api.post(
+    '/runs/:runId/bakipay/cash-reports',
+    wrap(async (req, res) => {
+      const out = await baki.createCashReport(ctx, req.session, req.params.runId, req.body ?? {});
+      res.status(out.replayed ? 200 : 201);
+      return out;
+    }),
+  );
+  api.post('/runs/:runId/bakipay/cash-reports/:id/decision', wrap((req) => baki.decideCashReport(ctx, req.session, req.params.runId, req.params.id, req.body ?? {})));
   api.get('/runs/:runId/bakipay/merchant', wrap((req) => baki.merchantView(ctx, req.session, req.params.runId)));
+  api.get('/runs/:runId/bakipay/cashier', wrap((req) => baki.cashierView(ctx, req.session, req.params.runId)));
+  api.get('/runs/:runId/bakipay/customers', wrap((req) => baki.customerBookView(ctx, req.session, req.params.runId, req.query as Record<string, unknown>)));
+  api.get('/runs/:runId/bakipay/customers/:customerId', wrap((req) => baki.customerDetail(ctx, req.session, req.params.runId, req.params.customerId)));
 
   /* ---- AajKiKamai ---- */
   api.get('/runs/:runId/aajkikamai', wrap((req) => ak.riderView(ctx, req.session, req.params.runId)));
