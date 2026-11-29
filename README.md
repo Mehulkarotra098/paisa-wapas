@@ -56,7 +56,7 @@ Team Akshar · Paytm Build for India AI Hackathon, Mumbai · Track 2 (AI-Powered
 - **The person approves** an exact, versioned quote. A quote goes stale if the balance changes.
 - **Exactly once:** an idempotency key on every money command, provider events applied once, unique receipts. On the live link, 10 identical payment requests sent at once produced 1 payment and 1 receipt.
 - **Stack:** React 18 + TypeScript + Vite; Express on Node 22 as one Vercel Function in Singapore (sin1); **Neon Postgres** (Singapore) for the live link, so every visitor and server instance shares state; **SQLite** for a fully offline stage laptop. Both sit behind the same async storage interface.
-- **Tested:** __VITEST__ unit + API tests; __E2E__ Playwright browser tests on phone and desktop with axe accessibility scans; the API suite also runs against Postgres.
+- **Tested:** 88 unit + API tests; 78 Playwright browser checks on phone and desktop, with axe accessibility scans; the API suite also runs against Postgres.
 
 ## Run it locally
 

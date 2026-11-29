@@ -30,8 +30,8 @@ Every result below comes from a check that was actually run on this build. Where
 
 | Check | Result |
 |---|---|
-| `npx vitest run` | __VITEST_RESULT__ |
-| `PW_E2E_PORT=4264 npx playwright test` | __E2E_RESULT__ |
+| `npx vitest run` | **88 / 88 passed** (twice in a row; one earlier run had the cash-reminder restart test fail once while other test suites loaded the machine) |
+| `PW_E2E_PORT=4264 npx playwright test` (2 workers) | **65 passed, 8 skipped by design, 5 failed.** Three are cross-branch tests being updated in the UI stage-2 branch (a11y Hinglish line on phone and desktop still looks for "Ye galat hai"; PR-03 predates the "Who's paying?" step). Two are timeouts under parallel load (BK-03/04 desktop, cash reminders desktop); BK-03/04 also fails on master d8ac26b under the same load, so it is not caused by the id rename. |
 | Cash API tests (`tests/api/cash.test.ts`) | report → queue → confirm once with the shared reference; dispute needs a reason and stays queued; cashier finds and confirms an existing report; handover validation; one balance across checkout, merchant and cashier; customer book search/filter/sort/totals and statement; cookieless QR scan → persona → pay; reminders 30 min / 2 h / daily once each across a restart |
 
 ---
