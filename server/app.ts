@@ -18,6 +18,10 @@ export interface AppOptions {
   dbPath: string;
   latencyMs?: number;
   webDist?: string;
+  /** false on hosted serverless previews: clients poll instead of holding a stream open */
+  sse?: boolean;
+  /** shared online preview (state lives in one instance's temp storage and resets after inactivity) */
+  hosted?: boolean;
   /** live model lines; off unless enabled (then 3 s timeout + canned fallback) */
   ai?: { enabled: boolean; model?: string; transport?: Transport; log?: (m: string) => void };
 }
@@ -77,6 +81,7 @@ export function createApp(opts: AppOptions) {
         taxRecords: 'synthetic samples (local)',
         ai: writer.mode(),
         fixtures: fixtureCheck,
+        hosted: Boolean(opts.hosted),
         externalCalls: writer.mode().path === 'live' ? 'LLM only (PW_AI=live); canned fallback on failure or after 3 s' : 'none',
         node: process.version,
       };
@@ -135,6 +140,8 @@ export function createApp(opts: AppOptions) {
 
   /* ---- live updates ---- */
   api.get('/runs/:runId/stream', (req, res, next) => {
+    // hosted preview: no long-lived streams; the client falls back to polling
+    if (opts.sse === false) return void res.status(204).end();
     try {
       const run = demo.getRun(db, req.params.runId);
       if (!anyGrant(req.session, run.id) && run.owner_sid !== req.session.id) throw new AppError('FORBIDDEN', 403, 'Not allowed.');

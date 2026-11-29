@@ -31,8 +31,10 @@ export function PalettePicker() {
     setP(v);
     safeStorage().set(KEY, v);
   };
+  const hosted = typeof location !== 'undefined' && /\.vercel\.app$/.test(location.hostname);
   return (
     <div className="palette-bar" role="group" aria-label={t('theme.aria')}>
+      {hosted && <span className="palette-label">{t('theme.hosted')}</span>}
       <span className="palette-label">{t('theme.label')}</span>
       {(['a', 'b', 'c'] as const).map((v) => (
         <button key={v} type="button" aria-pressed={p === v} onClick={() => pick(v)}>

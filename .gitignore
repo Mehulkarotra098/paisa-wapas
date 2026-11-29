@@ -7,3 +7,6 @@ playwright-report/
 .env
 artifacts/tmp/
 *.log
+.vercel/
+.vercel
+.env*

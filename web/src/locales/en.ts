@@ -677,6 +677,7 @@ export const en = {
   'ai.working.ak-release': 'Explaining the release…',
   'ai.working.jod-match': 'Matching AIS…',
   'ai.working.jod-preflight': 'Running the pre-flight check…',
+  'theme.hosted': 'Shared online preview · synthetic data · resets after a few idle minutes (if a scene vanishes, press Start the demo again) ·',
   'theme.aria': 'Theme picker',
   'theme.label': 'Theme picker (for the team, not part of the demo):',
   'theme.a': 'A · Paytm True',
