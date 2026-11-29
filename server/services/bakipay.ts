@@ -15,6 +15,7 @@ import {
   openDispute,
   openOld,
   requiresMerchantApproval,
+  suggest,
   MERCHANT_APPROVAL_THRESHOLD_PAISE,
   type BakiState,
   type Choice,
@@ -95,8 +96,9 @@ export function getCheckout(ctx: Ctx, s: Session, ref: string) {
   return {
     ...base,
     personaRequired: false,
-    customer: { id: c.id, name: c.name },
+    customer: { id: c.id, name: c.name, payerType: c.payerType },
     ledger,
+    suggestion: suggest(c, Boolean(dispute), doc.corrections.some((x) => x.customerId === customerId)),
     dispute: dispute ?? null,
     lastDispute: lastDispute ?? null,
     corrections: doc.corrections.filter((x) => x.customerId === customerId),
@@ -281,6 +283,7 @@ export function applyProviderResult(ctx: Ctx, runId: string, paymentId: string, 
     p.receiptId = `DEMO-BK-${String(doc.seq.receipt).padStart(3, '0')}`;
     p.status = 'CONFIRMED';
     p.confirmedAt = nowIso();
+    c.lastPaid = p.confirmedAt.slice(0, 10);
     for (const q of Object.values(doc.quotes)) if (q.customerId === c.id && q.status === 'OPEN') q.status = 'EXPIRED';
     writeState(ctx.db, runId, M, st.version, doc);
     insertReceipt(ctx.db, runId, p.receiptId, M, p.id, p.amountPaise, {
@@ -463,13 +466,18 @@ export function merchantView(ctx: Ctx, s: Session, runId: string) {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map((d) => ({ ...d, customerName: doc.customers[d.customerId].name, oldAfterIfConfirmedPaise: d.oldBeforePaise - d.amountPaise })),
     corrections: doc.corrections.map((c) => ({ ...c, customerName: doc.customers[c.customerId].name })),
-    customers: Object.values(doc.customers).map((c) => ({
-      id: c.id,
-      name: c.name,
-      openCurrentPaise: openCurrent(c),
-      openOldPaise: openOld(c),
-      ledgerVersion: c.ledgerVersion,
-    })),
+    customers: Object.values(doc.customers)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        openCurrentPaise: openCurrent(c),
+        openOldPaise: openOld(c),
+        ledgerVersion: c.ledgerVersion,
+        payerType: c.payerType,
+        lastPaid: c.lastPaid,
+        disputed: Boolean(openDispute(doc, c.id)),
+      }))
+      .sort((a, b) => a.openOldPaise - b.openOldPaise || a.name.localeCompare(b.name)),
     thresholdPaise: MERCHANT_APPROVAL_THRESHOLD_PAISE,
   };
 }

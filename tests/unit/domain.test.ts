@@ -8,13 +8,14 @@ import {
   openOld,
   requiresMerchantApproval,
   seedBakiPay,
+  suggest,
   type BakiState,
   type Payment,
 } from '../../server/domain/bakipay';
 import { applyReversal, seedAk, summary, validateReleaseAmount, type AkState } from '../../server/domain/aajkikamai';
 import { buildDraft, caseStatus, newCase, reconcile, seedJod, assertSupportedYear } from '../../server/domain/jod';
 
-const refs = { ramesh: 'r', sunita: 's', anil: 'a', kavita: 'k' };
+const refs = { ramesh: 'r', sunita: 's', anil: 'a', kavita: 'k', amit: 'm' };
 
 describe('money', () => {
   it.each([
@@ -118,6 +119,16 @@ describe('BakiPay fixture arithmetic', () => {
     const s = seedBakiPay(refs);
     expect(allocate(s.customers.anil, 'FULL', undefined, false).amountPaise).toBe(rs(2000));
     expect(allocate(s.customers.kavita, 'FULL', undefined, false).amountPaise).toBe(rs(2001));
+  });
+
+  it('suggests from the payer habit: Ramesh ₹1,240 in full, Sunita ₹500, today only while a claim is held', () => {
+    const s = seedBakiPay(refs);
+    expect(suggest(s.customers.ramesh, false, false)).toEqual({ choice: 'FULL', amountPaise: rs(1240), reasonCode: 'SUGGEST_FULL_HABIT' });
+    expect(suggest(s.customers.sunita, false, false)).toEqual({ choice: 'PARTIAL', amountPaise: rs(500), reasonCode: 'SUGGEST_PART' });
+    expect(suggest(s.customers.sunita, true, false)).toEqual({ choice: 'TODAY', amountPaise: rs(180), reasonCode: 'SUGGEST_TODAY_WHILE_HELD' });
+    applyCashCorrection(s.customers.sunita, rs(500));
+    expect(suggest(s.customers.sunita, false, true)).toEqual({ choice: 'PARTIAL', amountPaise: rs(500), reasonCode: 'SUGGEST_PART_AFTER_CORRECTION' });
+    expect(suggest(s.customers.amit, false, false)).toEqual({ choice: 'TODAY', amountPaise: rs(150), reasonCode: 'SUGGEST_TODAY_STOP_CREDIT' });
   });
 
   it('rejects partials below today, zero, overpayment and fractional rupees', () => {

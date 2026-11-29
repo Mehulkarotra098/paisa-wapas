@@ -1374,6 +1374,7 @@ ol.stepper svg {
 }
 .phone-shell {
   position: relative;
+  padding-top: 22px;
   flex: 0 0 406px;
   max-height: 860px;
   border: 8px solid #10131f;
@@ -1403,7 +1404,8 @@ ol.stepper svg {
   background: var(--canvas);
 }
 .phone-shell iframe {
-  border-radius: 16px;
+  border-radius: 0 0 16px 16px;
+  height: calc(100% - 0px);
 }
 .merchant-frame,
 .wide-frame {
@@ -1547,4 +1549,133 @@ ol.stepper svg {
   .result-head {
     display: none;
   }
+}
+
+/* ---------- BakiPay prompt-spec pieces ---------- */
+.ai-line {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  background: var(--orange-tint);
+  border-radius: 16px 16px 16px 4px;
+  padding: 12px 14px;
+  color: var(--text);
+}
+.ai-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--navy);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.split-line {
+  text-align: center;
+}
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  justify-content: center;
+}
+.hold-card {
+  border: 1.5px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+  border-radius: var(--r-panel);
+  padding: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hold-card strong {
+  font-size: 1.05rem;
+}
+.qr-big {
+  width: min(240px, 70vw);
+  aspect-ratio: 1;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.qr-big svg {
+  width: 100%;
+  height: 100%;
+}
+.soundbox-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--navy);
+  background: var(--gold-tint);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.soundbox-line svg {
+  color: var(--gold-text);
+}
+.kpi .kpi-hero {
+  font-size: clamp(2rem, 1.6rem + 1.5vw, 2.8rem);
+}
+s.money {
+  font-size: 1.05rem;
+  text-decoration-thickness: 2px;
+}
+
+/* ---------- AajKiKamai prompt-spec pieces ---------- */
+.verified-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--gold-text);
+}
+.verified-line svg,
+.earn-name svg {
+  color: var(--gold);
+}
+.earn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.earn-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.earn-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--divider);
+  margin-top: 6px;
+  overflow: hidden;
+}
+.earn-bar span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 999px;
+}
+.gap-card {
+  background: var(--orange-tint);
+  border: 1px solid #fcd3b0;
+  border-radius: var(--r-panel);
+  padding: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gap-title {
+  font-weight: 700;
+  color: var(--navy);
 }

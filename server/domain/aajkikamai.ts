@@ -60,6 +60,14 @@ export interface ReconException {
   createdAt: string;
   note: string;
 }
+export interface Spend {
+  id: string;
+  payee: 'mechanic';
+  amountPaise: Paise;
+  receiptId: string;
+  createdAt: string;
+  balanceAfterPaise: Paise;
+}
 export interface AkState {
   variant: 'normal' | 'reversed';
   rider: { id: 'imran'; name: string; balancePaise: Paise; openingBalancePaise: Paise; needPaise: Paise };
@@ -69,7 +77,8 @@ export interface AkState {
   releases: Record<string, Release>;
   disputes: RiderDispute[];
   exceptions: ReconException[];
-  seq: { quote: number; release: number; receipt: number; dispute: number; exception: number };
+  spends: Spend[];
+  seq: { quote: number; release: number; receipt: number; dispute: number; exception: number; spend: number };
 }
 
 /** Deterministic, slightly varied per-trip amounts that sum exactly to `totalRupees`. */
@@ -129,7 +138,8 @@ export function seedAk(variant: 'normal' | 'reversed'): AkState {
     releases: {},
     disputes: [],
     exceptions: [],
-    seq: { quote: 0, release: 0, receipt: 0, dispute: 0, exception: 0 },
+    spends: [],
+    seq: { quote: 0, release: 0, receipt: 0, dispute: 0, exception: 0, spend: 0 },
   };
 }
 
@@ -222,7 +232,8 @@ export function applyReversal(s: AkState, earningId: string, at: string): { exce
 export function checkAkInvariants(s: AkState): string[] {
   const out: string[] = [];
   const sum = summary(s);
-  if (s.rider.balancePaise !== s.rider.openingBalancePaise + sum.releasedPaise) out.push('rider balance ≠ opening + released');
+  const spent = sumPaise(s.spends.map((x) => x.amountPaise));
+  if (s.rider.balancePaise !== s.rider.openingBalancePaise + sum.releasedPaise - spent) out.push('rider balance ≠ opening + released − spent');
   if (sum.availablePaise < 0) out.push('negative available');
   const receipts = Object.values(s.releases).filter((r) => r.receiptId).map((r) => r.receiptId);
   if (new Set(receipts).size !== receipts.length) out.push('duplicate receipt');

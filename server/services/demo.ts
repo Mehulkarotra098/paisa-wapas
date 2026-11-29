@@ -272,7 +272,7 @@ export function results(ctx: Ctx, s: Session) {
   const outcomes = SCENE_KEYS.flatMap((scene) => {
     const runId = s.stage[scene];
     if (!runId) return [];
-    return (ctx.db.prepare('SELECT id, module, amount_paise AS amountPaise, created_at AS createdAt FROM receipts WHERE run_id = ? ORDER BY created_at').all(runId) as {
+    return (ctx.db.prepare('SELECT id, module, amount_paise AS amountPaise, created_at AS createdAt FROM receipts WHERE run_id = ? AND module <> ? ORDER BY created_at').all(runId, 'aajkikamai-spend') as {
       id: string;
       module: string;
       amountPaise: number;

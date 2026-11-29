@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import QRCode from 'qrcode';
 import { parseWholeRupees } from '../../../../shared/money';
 import { ApiError, get, newKey, post } from '../../lib/api';
 import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
@@ -8,22 +9,23 @@ import {
   AppShell,
   Badge,
   ErrorState,
-  Explanation,
   Icon,
   InlineError,
   Loading,
   Money,
   Notice,
   PageHeading,
-  Sheet,
   SimulationNote,
   fmtDate,
   inr,
+  isEmbedded,
 } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
 import type { Checkout, Payment, Quote } from './types';
+import type { Key } from '../../locales/en';
 
 type Choice = 'TODAY' | 'FULL' | 'PARTIAL';
+type Loaded = Extract<Checkout, { personaRequired: false }>;
 const statusRank = (s: Payment['status']) => (s === 'AWAITING_MERCHANT' ? 0 : s === 'PROCESSING' ? 1 : 2);
 
 export function CheckoutPage() {
@@ -33,28 +35,32 @@ export function CheckoutPage() {
   const co = res.data;
   useRunStream(co?.runId, res.reload);
 
-  const [step, setStep] = useState<'choose' | 'review' | 'result'>('choose');
-  const [choice, setChoice] = useState<Choice>('TODAY');
-  const [partial, setPartial] = useState('');
-  const [partialErr, setPartialErr] = useState<string | null>(null);
+  const [scanned, setScanned] = useState(!isEmbedded);
+  const [step, setStep] = useState<'bill' | 'review' | 'result'>('bill');
   const [quote, setQuote] = useState<Quote | null>(null);
-  const [quoteNote, setQuoteNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [showItems, setShowItems] = useState(false);
-  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [custom, setCustom] = useState<string | null>(null);
+  const [customErr, setCustomErr] = useState<string | null>(null);
+  const [wrongOpen, setWrongOpen] = useState(false);
+  const [later, setLater] = useState(false);
   const keyRef = useRef<string | null>(null);
-  // resume a processing / awaiting payment after refresh
+
   const active = co && !co.personaRequired ? co.activePayment : null;
   const shown = payment ?? active;
-  // focus follows the page step and every change of the payment's status
-  const headRef = useFocusHeading<HTMLHeadingElement>(`${checkoutRef}-${step}-${co?.personaRequired}-${step === 'result' ? shown?.status : ''}`);
+  const headRef = useFocusHeading<HTMLHeadingElement>(`${checkoutRef}-${scanned}-${step}-${co?.personaRequired}-${step === 'result' ? shown?.status : ''}`);
+
   useEffect(() => {
-    if (active && step === 'choose') setStep('result');
+    if (active && step !== 'result') {
+      setScanned(true);
+      setStep('result');
+    }
   }, [active, step]);
 
-  // poll a processing payment through the safe status endpoint
+  // a processing payment is resolved through the safe status endpoint
   useEffect(() => {
     if (!co || !shown || shown.status !== 'PROCESSING') return;
     const timer = setInterval(async () => {
@@ -69,8 +75,7 @@ export function CheckoutPage() {
     return () => clearInterval(timer);
   }, [co, shown, res]);
 
-  // keep payment in sync with live server state (merchant approval etc.); a status only moves forward,
-  // so an older server snapshot can never overwrite a newer confirmed result
+  // live server state (merchant approval etc.); a status only moves forward
   useEffect(() => {
     if (!co || co.personaRequired || !payment) return;
     const fresh = co.payments.find((p) => p.id === payment.id);
@@ -78,21 +83,20 @@ export function CheckoutPage() {
   }, [co, payment]);
 
   const choosePersona = async () => {
-    setBusy(true);
+    setBusy('persona');
     try {
       await post('/demo/session/persona', { checkoutRef });
       await res.reload();
     } catch (e) {
       setErr(e as ApiError);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const requestQuote = useCallback(
-    async (c: Choice, amountPaise?: number) => {
-      if (!co) return null;
-      const out = await post<{ quote: Quote }>(`/runs/${co.runId}/bakipay/quotes`, { checkoutRef, choice: c, amountPaise });
+  const getQuote = useCallback(
+    async (choice: Choice, amountPaise?: number) => {
+      const out = await post<{ quote: Quote }>(`/runs/${co!.runId}/bakipay/quotes`, { checkoutRef, choice, amountPaise });
       keyRef.current = newKey('confirm');
       setQuote(out.quote);
       return out.quote;
@@ -100,74 +104,84 @@ export function CheckoutPage() {
     [co, checkoutRef],
   );
 
-  const review = async () => {
-    setErr(null);
-    setQuoteNote(null);
-    let amount: number | undefined;
-    if (choice === 'PARTIAL') {
-      const p = parseWholeRupees(partial);
-      if (p === null) {
-        setPartialErr(t('baki.partialInvalid'));
-        return;
-      }
-      amount = p;
-    }
-    setPartialErr(null);
-    setBusy(true);
-    try {
-      await requestQuote(choice, amount);
-      setStep('review');
-    } catch (e) {
-      const ae = e as ApiError;
-      if (choice === 'PARTIAL' && ['PARTIAL_BELOW_TODAY', 'OVERPAYMENT', 'WHOLE_RUPEES_ONLY', 'AMOUNT_INVALID'].includes(ae.code)) setPartialErr(t(`err.${ae.code}` as never));
-      else setErr(ae);
-    } finally {
-      setBusy(false);
-    }
+  const confirmQuote = async (q: Quote) => {
+    const out = await post<{ payment: Payment }>(`/runs/${co!.runId}/bakipay/payments/confirm`, {
+      quoteId: q.id,
+      quoteVersion: q.quoteVersion,
+      idempotencyKey: keyRef.current,
+      confirmation: 'approve',
+    });
+    setPayment(out.payment);
+    setStep('result');
+    void res.reload();
   };
 
-  const confirm = async () => {
-    if (!co || !quote) return;
+  /** One tap on a button that names the exact amount, with the split shown beside it, is the customer's confirmation. */
+  const payNow = async (name: string, choice: Choice, amountPaise?: number) => {
     setErr(null);
-    setBusy(true);
+    setNotice(null);
+    setLater(false);
+    setBusy(name);
     try {
-      const out = await post<{ payment: Payment }>(`/runs/${co.runId}/bakipay/payments/confirm`, {
-        quoteId: quote.id,
-        quoteVersion: quote.quoteVersion,
-        idempotencyKey: keyRef.current,
-        confirmation: 'approve',
-      });
-      setPayment(out.payment);
-      setStep('result');
-      void res.reload();
+      const q = await getQuote(choice, amountPaise);
+      await confirmQuote(q);
     } catch (e) {
       const ae = e as ApiError;
       if (ae.code === 'QUOTE_STALE') {
-        // fresh quote, fresh consent
+        setNotice(t('err.QUOTE_STALE'));
+        void res.reload();
+      } else setErr(ae);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const reviewCustom = async () => {
+    const p = custom ? parseWholeRupees(custom) : null;
+    if (p === null) return setCustomErr(t('baki.partialInvalid'));
+    setCustomErr(null);
+    setBusy('custom');
+    setErr(null);
+    try {
+      await getQuote('PARTIAL', p);
+      setStep('review');
+    } catch (e) {
+      const ae = e as ApiError;
+      if (['PARTIAL_BELOW_TODAY', 'OVERPAYMENT', 'WHOLE_RUPEES_ONLY', 'AMOUNT_INVALID'].includes(ae.code)) setCustomErr(t(`err.${ae.code}` as Key));
+      else setErr(ae);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmReviewed = async () => {
+    if (!quote) return;
+    setBusy('confirm');
+    setErr(null);
+    try {
+      await confirmQuote(quote);
+    } catch (e) {
+      const ae = e as ApiError;
+      if (ae.code === 'QUOTE_STALE') {
         try {
-          await requestQuote(quote.choice, quote.choice === 'PARTIAL' ? quote.amountPaise : undefined);
-          setQuoteNote(t('err.QUOTE_STALE'));
+          await getQuote(quote.choice, quote.choice === 'PARTIAL' ? quote.amountPaise : undefined);
+          setNotice(t('err.QUOTE_STALE'));
           void res.reload();
         } catch (e2) {
           setErr(e2 as ApiError);
-          setStep('choose');
+          setStep('bill');
         }
-      } else if (ae.code === 'NETWORK') {
-        setErr(ae); // same key is kept, so pressing confirm again is a safe retry
-      } else {
-        setErr(ae);
-      }
+      } else setErr(ae);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const startOver = () => {
     setPayment(null);
     setQuote(null);
-    setStep('choose');
-    setChoice('TODAY');
-    setPartial('');
+    setCustom(null);
+    setStep('bill');
     void res.reload();
   };
 
@@ -175,7 +189,7 @@ export function CheckoutPage() {
     return (
       <AppShell module="BakiPay">
         <div className="page page-narrow">
-          <Loading />
+          <Loading label={t('baki.loadingLedger')} />
         </div>
       </AppShell>
     );
@@ -191,7 +205,7 @@ export function CheckoutPage() {
     );
   }
 
-  /* ---------- persona gate: a shared scan shows the shop and bill number only ---------- */
+  /* shared or anonymous scan: shop and bill number only */
   if (co.personaRequired) {
     return (
       <AppShell module="BakiPay" persona={t('baki.personaUnknown')}>
@@ -202,7 +216,7 @@ export function CheckoutPage() {
           <Notice tone="info" title={t('baki.gateTitle')}>
             <p>{t('baki.gateBody')}</p>
           </Notice>
-          <button type="button" className="btn btn-primary btn-block" onClick={choosePersona} disabled={busy}>
+          <button type="button" className="btn btn-primary btn-block" onClick={choosePersona} disabled={busy !== null}>
             {t('baki.continueAs', { name: co.personaOption.name })}
           </button>
           <InlineError error={err} />
@@ -211,62 +225,56 @@ export function CheckoutPage() {
     );
   }
 
+  if (!scanned) {
+    return (
+      <AppShell module="BakiPay" persona={t('baki.persona', { name: co.customer.name })}>
+        <div className="page page-narrow stack" style={{ alignItems: 'center', textAlign: 'center' }}>
+          <PageHeading ref={headRef} eyebrow={co.merchant.name}>
+            {t('baki.scanTitle')}
+          </PageHeading>
+          <ScanQr value={co.checkoutRef} />
+          <p className="small muted">{t('baki.scanHint')}</p>
+          <button type="button" className="btn btn-primary btn-block" onClick={() => setScanned(true)}>
+            <Icon name="qr" size={18} /> {t('console.simulateScan')}
+          </button>
+        </div>
+      </AppShell>
+    );
+  }
+
   const L = co.ledger;
+  const sug = co.suggestion;
   const lastCorrection = co.corrections[co.corrections.length - 1];
   const rejected = co.lastDispute && co.lastDispute.status === 'REJECTED' ? co.lastDispute : null;
+  const split = (amount: number) => ({ today: Math.min(amount, L.openCurrentPaise), old: Math.max(0, amount - L.openCurrentPaise) });
 
   return (
     <AppShell module="BakiPay" persona={t('baki.persona', { name: co.customer.name })}>
       <div className={`page page-narrow stack ${step !== 'result' ? 'has-action-bar' : ''}`}>
-        {step === 'choose' && (
+        {step === 'bill' && (
           <>
             <PageHeading ref={headRef} eyebrow={co.merchant.name} sub={t('baki.billRef', { invoice: co.invoiceNo })}>
               {t('baki.title')}
             </PageHeading>
-
-            {co.dispute && (
-              <Notice tone="warn" title={t('baki.disputeOpenTitle')} live>
-                <p>{t('baki.disputeOpenBody', { amount: inr(co.dispute.amountPaise), date: co.dispute.claimedDate })}</p>
-                <dl className="kv small">
-                  <dt>{t('baki.oldNow')}</dt>
-                  <dd>
-                    <Money paise={co.dispute.oldBeforePaise} />
-                  </dd>
-                  <dt>{t('baki.oldIfConfirmed')}</dt>
-                  <dd>
-                    <Money paise={co.dispute.oldBeforePaise - co.dispute.amountPaise} />
-                  </dd>
-                </dl>
-                <p>{t('baki.disputeTodayStill', { today: inr(L.openCurrentPaise) })}</p>
-              </Notice>
-            )}
-            {!co.dispute && lastCorrection && (
-              <Notice tone="ok" title={t('baki.correctionDoneTitle')} live>
-                <p>{t('baki.correctionDoneBody', { amount: inr(lastCorrection.amountPaise), before: inr(lastCorrection.oldBeforePaise), after: inr(lastCorrection.oldAfterPaise) })}</p>
-              </Notice>
-            )}
-            {!co.dispute && rejected && !lastCorrection && (
-              <Notice tone="warn" title={t('baki.claimRejectedTitle')} live>
-                <p>{t('baki.claimRejectedBody', { reason: rejected.reason ?? '', old: inr(L.openOldPaise) })}</p>
-              </Notice>
-            )}
 
             <section className="panel stack" aria-labelledby="bal-h">
               <h2 id="bal-h" className="sr-only">
                 {t('baki.balanceHeading')}
               </h2>
               <div className="spread">
-                <span className="label">{t('baki.todaysBill')}</span>
-                <Money paise={L.openCurrentPaise} className="hero-amount" strong />
+                <span className="label">{t('baki.aaj')}</span>
+                <Money paise={L.openCurrentPaise} className="choice-amount" strong />
               </div>
-              <div className="spread">
-                <span>
-                  <span className="label">{t('baki.oldDues')}</span>
-                  <span className="hint" style={{ display: 'block' }}>
-                    {t('baki.oldDuesHint', { n: L.old.filter((i) => i.openPaise > 0).length })}
-                  </span>
+              <div className="spread" style={{ alignItems: 'flex-end' }}>
+                <span className="label">{t('baki.baki')}</span>
+                <span className="stack-sm" style={{ alignItems: 'flex-end', gap: 0 }}>
+                  {lastCorrection && !co.dispute && (
+                    <s className="money muted" aria-label={t('baki.wasAria', { amount: inr(lastCorrection.oldBeforePaise) })}>
+                      {inr(lastCorrection.oldBeforePaise)}
+                    </s>
+                  )}
+                  <Money paise={L.openOldPaise} className="hero-amount" strong />
                 </span>
-                <Money paise={L.openOldPaise} className="choice-amount" strong />
               </div>
               {L.old.length > 0 && (
                 <div>
@@ -278,8 +286,8 @@ export function CheckoutPage() {
                       <caption className="sr-only">{t('baki.itemsCaption')}</caption>
                       <thead>
                         <tr>
-                          <th scope="col">{t('baki.colItem')}</th>
                           <th scope="col">{t('baki.colDate')}</th>
+                          <th scope="col">{t('baki.colItem')}</th>
                           <th scope="col" className="r">
                             {t('baki.colOpen')}
                           </th>
@@ -288,8 +296,8 @@ export function CheckoutPage() {
                       <tbody>
                         {L.old.map((i) => (
                           <tr key={i.id}>
-                            <td>{i.label}</td>
                             <td className="num">{fmtDate(i.date, locale)}</td>
+                            <td>{i.label}</td>
                             <td className="r">
                               <Money paise={i.openPaise} />
                               {i.openPaise !== i.amountPaise && (
@@ -307,83 +315,139 @@ export function CheckoutPage() {
               )}
             </section>
 
-            <Explanation reasonCode={co.explanation.reasonCode} params={co.explanation.params} evidenceIds={co.explanation.evidenceIds} path={co.explanation.path} />
+            {co.dispute && (
+              <div className="hold-card" role="status">
+                <div className="spread">
+                  <strong>{t('baki.holdTitle', { amount: inr(co.dispute.amountPaise) })}</strong>
+                  <Badge tone="warn">{t('status.held')}</Badge>
+                </div>
+                <p>{t('baki.holdBody', { name: co.customer.name, date: co.dispute.claimedDate || t('baki.someDay'), note: co.dispute.note })}</p>
+                <p className="small">{t('baki.holdNext', { today: inr(L.openCurrentPaise), after: inr(co.dispute.oldBeforePaise - co.dispute.amountPaise) })}</p>
+              </div>
+            )}
+            {!co.dispute && lastCorrection && (
+              <Notice tone="ok" title={t('baki.correctionDoneTitle')} live>
+                <p>{t('baki.correctionDoneBody', { amount: inr(lastCorrection.amountPaise), before: inr(lastCorrection.oldBeforePaise), after: inr(lastCorrection.oldAfterPaise) })}</p>
+              </Notice>
+            )}
+            {!co.dispute && rejected && !lastCorrection && (
+              <Notice tone="warn" title={t('baki.claimRejectedTitle')} live>
+                <p>{t('baki.claimRejectedBody', { reason: rejected.reason ?? '', old: inr(L.openOldPaise) })}</p>
+              </Notice>
+            )}
+            {notice && (
+              <div role="alert">
+                <Notice tone="warn" title={notice}>
+                  <p>{t('baki.staleBody')}</p>
+                </Notice>
+              </div>
+            )}
 
             {L.totalPaise === 0 ? (
               <Notice tone="ok" title={t('baki.allClear')}>
                 <p>{t('baki.allClearBody')}</p>
               </Notice>
             ) : (
-              <fieldset>
-                <legend>{t('baki.chooseLegend')}</legend>
-                {co.options.today.available && (
-                  <label className="choice">
-                    <input type="radio" name="pay" value="TODAY" checked={choice === 'TODAY'} onChange={() => setChoice('TODAY')} />
-                    <span className="choice-title">{t('baki.optToday')}</span>
-                    <Money paise={co.options.today.amountPaise} className="choice-amount" />
-                    <span className="choice-detail">{t('baki.optTodayDetail', { old: inr(L.openOldPaise) })}</span>
-                  </label>
-                )}
-                <label className="choice">
-                  <input type="radio" name="pay" value="FULL" checked={choice === 'FULL'} disabled={!co.options.full.available} onChange={() => setChoice('FULL')} />
-                  <span className="choice-title">
-                    {t('baki.optFull')} {co.options.full.available && <Badge tone="info" icon="info">{t('baki.suggested')}</Badge>}
-                  </span>
-                  <Money paise={co.options.full.amountPaise} className="choice-amount" />
-                  <span className="choice-detail">
-                    {co.options.full.available
-                      ? t('baki.optFullDetail', { today: inr(L.openCurrentPaise), old: inr(L.openOldPaise) })
-                      : t('baki.optLocked')}
-                    {co.options.full.available && co.options.full.requiresMerchantApproval && <> {t('baki.needsShopApproval', { threshold: inr(co.thresholdPaise) })}</>}
-                  </span>
-                </label>
-                <label className="choice">
-                  <input type="radio" name="pay" value="PARTIAL" checked={choice === 'PARTIAL'} disabled={!co.options.partial.available} onChange={() => setChoice('PARTIAL')} />
-                  <span className="choice-title">{t('baki.optPartial')}</span>
-                  <span />
-                  <span className="choice-detail">
-                    {co.options.partial.available ? t('baki.optPartialDetail', { min: inr(co.options.partial.minPaise), max: inr(co.options.partial.maxPaise) }) : t('baki.optLocked')}
-                  </span>
-                </label>
-                {choice === 'PARTIAL' && (
-                  <div className="field" style={{ marginTop: 12 }}>
-                    <label htmlFor="partial">{t('baki.partialLabel')}</label>
-                    <input
-                      id="partial"
-                      className="input input-money"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      value={partial}
-                      onChange={(e) => setPartial(e.target.value)}
-                      aria-invalid={partialErr ? true : undefined}
-                      aria-describedby="partial-hint partial-err"
-                      placeholder="₹"
-                    />
-                    <span id="partial-hint" className="hint">
-                      {t('baki.partialHint', { today: inr(L.openCurrentPaise) })}
+              sug && (
+                <>
+                  <div className="ai-line">
+                    <span className="ai-avatar" aria-hidden="true">
+                      <Icon name="info" size={16} />
                     </span>
-                    <span id="partial-err" className="field-error" aria-live="polite">
-                      {partialErr}
-                    </span>
+                    <div className="stack-sm" style={{ gap: 4 }}>
+                      <p>
+                        {t(`baki.sug.${sug.reasonCode}` as Key, {
+                          name: co.customer.name,
+                          amount: inr(sug.amountPaise),
+                          total: inr(L.totalPaise),
+                          old: inr(L.openOldPaise),
+                          today: inr(L.openCurrentPaise),
+                        })}
+                      </p>
+                      <span className="hint">{t('baki.sugTag')}</span>
+                    </div>
                   </div>
-                )}
-              </fieldset>
+
+                  <div className="action-bar sticky-mobile">
+                    <button type="button" className="btn btn-primary btn-block" disabled={busy !== null} aria-busy={busy === 'suggested'} onClick={() => payNow('suggested', sug.choice, sug.choice === 'PARTIAL' ? sug.amountPaise : undefined)}>
+                      {busy === 'suggested' ? <span className="spinner" aria-hidden="true" /> : null}
+                      {t('baki.payAmount', { amount: inr(sug.amountPaise) })}
+                    </button>
+                    <p className="small muted split-line">
+                      {split(sug.amountPaise).old > 0
+                        ? t('baki.splitLine', { today: inr(split(sug.amountPaise).today), old: inr(split(sug.amountPaise).old), shop: co.merchant.name })
+                        : t('baki.splitLineToday', { today: inr(split(sug.amountPaise).today), shop: co.merchant.name })}
+                    </p>
+                  </div>
+
+                  <div className="link-row">
+                    {sug.choice !== 'TODAY' && co.options.today.available && (
+                      <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => payNow('today', 'TODAY')}>
+                        {t('baki.payTodayOnly', { amount: inr(L.openCurrentPaise) })}
+                      </button>
+                    )}
+                    {sug.choice !== 'FULL' && co.options.full.available && (
+                      <button type="button" className="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => payNow('full', 'FULL')}>
+                        {t('baki.payFull', { amount: inr(L.totalPaise) })}
+                      </button>
+                    )}
+                    {co.options.partial.available && custom === null && (
+                      <button type="button" className="btn btn-quiet btn-sm" onClick={() => setCustom('')}>
+                        {t('baki.optPartial')}
+                      </button>
+                    )}
+                    {!co.dispute && L.openOldPaise > 0 && (
+                      <button type="button" className="btn btn-quiet btn-sm" aria-expanded={wrongOpen} aria-controls="wrong-panel" onClick={() => setWrongOpen((v) => !v)}>
+                        {t('baki.thisIsWrong')}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={() => {
+                        setNotice(null);
+                        setErr(null);
+                        setLater(true);
+                      }}
+                    >
+                      {t('baki.later')}
+                    </button>
+                  </div>
+                </>
+              )
             )}
 
-            <InlineError error={err} />
-            {L.totalPaise > 0 && (
-              <div className="action-bar sticky-mobile">
-                <button type="button" className="btn btn-primary btn-block" onClick={review} disabled={busy} aria-busy={busy}>
-                  {busy ? <span className="spinner" aria-hidden="true" /> : null}
+            {later && (
+              <Notice tone="info" title={t('baki.laterTitle')}>
+                <p>{t('baki.laterBody')}</p>
+              </Notice>
+            )}
+
+            {custom !== null && (
+              <div className="panel panel-tight stack-sm">
+                <div className="field">
+                  <label htmlFor="partial">{t('baki.partialLabel')}</label>
+                  <input id="partial" className="input input-money" inputMode="numeric" autoComplete="off" value={custom} onChange={(e) => setCustom(e.target.value)} aria-invalid={customErr ? true : undefined} aria-describedby="partial-hint partial-err" />
+                  <span id="partial-hint" className="hint">
+                    {t('baki.partialHint', { today: inr(L.openCurrentPaise) })}
+                  </span>
+                  <span id="partial-err" className="field-error" aria-live="polite">
+                    {customErr}
+                  </span>
+                </div>
+                <button type="button" className="btn btn-secondary" onClick={reviewCustom} disabled={busy !== null}>
                   {t('baki.reviewCta')}
                 </button>
               </div>
             )}
-            {!co.dispute && L.openOldPaise > 0 && (
-              <button type="button" className="btn btn-quiet" onClick={() => setDisputeOpen(true)} style={{ alignSelf: 'flex-start' }}>
-                {t('baki.cashClaimCta')}
-              </button>
+
+            {wrongOpen && !co.dispute && (
+              <WrongPanel
+                co={co}
+                onDone={() => {
+                  setWrongOpen(false);
+                  void res.reload();
+                }}
+              />
             )}
+            <InlineError error={err} />
           </>
         )}
 
@@ -392,9 +456,9 @@ export function CheckoutPage() {
             <PageHeading ref={headRef} eyebrow={co.merchant.name}>
               {t('baki.reviewTitle')}
             </PageHeading>
-            {quoteNote && (
+            {notice && (
               <div role="alert">
-                <Notice tone="warn" title={quoteNote}>
+                <Notice tone="warn" title={notice}>
                   <p>{t('baki.staleBody')}</p>
                 </Notice>
               </div>
@@ -457,37 +521,109 @@ export function CheckoutPage() {
             </section>
             <InlineError error={err} />
             <div className="action-bar sticky-mobile">
-              <button type="button" className="btn btn-primary btn-block" onClick={confirm} disabled={busy} aria-busy={busy}>
-                {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="lock" size={18} />}
-                <span>
-                  {t('baki.confirmCta')} <span className="amount">{inr(quote.amountPaise)}</span>
-                </span>
+              <button type="button" className="btn btn-primary btn-block" onClick={confirmReviewed} disabled={busy !== null}>
+                {busy === 'confirm' ? <span className="spinner" aria-hidden="true" /> : <Icon name="lock" size={18} />}
+                <span>{t('baki.payAmount', { amount: inr(quote.amountPaise) })}</span>
               </button>
-              <button type="button" className="btn btn-secondary btn-block" onClick={() => setStep('choose')} disabled={busy}>
+              <button type="button" className="btn btn-secondary btn-block" onClick={() => setStep('bill')} disabled={busy !== null}>
                 {t('common.back')}
               </button>
             </div>
           </>
         )}
 
-        {step === 'result' && shown && (
-          <ResultView co={co} p={shown} headRef={headRef} onStartOver={startOver} />
-        )}
+        {step === 'result' && shown && <ResultView co={co} p={shown} headRef={headRef} onStartOver={startOver} />}
       </div>
-
-      <DisputeSheet open={disputeOpen} onClose={() => setDisputeOpen(false)} co={co} onDone={() => void res.reload()} />
     </AppShell>
   );
 }
 
-function ResultView({ co, p, headRef, onStartOver }: { co: Extract<Checkout, { personaRequired: false }>; p: Payment; headRef: React.Ref<HTMLHeadingElement>; onStartOver: () => void }) {
+function ScanQr({ value }: { value: string }) {
+  const { t } = useI18n();
+  const [svg, setSvg] = useState('');
+  useEffect(() => {
+    QRCode.toString(value, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#002E6E', light: '#FFFFFF' } })
+      .then(setSvg)
+      .catch(() => setSvg(''));
+  }, [value]);
+  return <div className="qr-big" role="img" aria-label={t('console.qrAria')} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
+function WrongPanel({ co, onDone }: { co: Loaded; onDone: () => void }) {
+  const { t } = useI18n();
+  const [amount, setAmount] = useState(co.customer.payerType === 'PARTS' ? '500' : '');
+  const [otherDay, setOtherDay] = useState<string | null>(null);
+  const [notSure, setNotSure] = useState(false);
+  const [fieldErr, setFieldErr] = useState<string | null>(null);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (date: string, note: string) => {
+    const p = parseWholeRupees(amount);
+    if (p === null) return setFieldErr(t('baki.partialInvalid'));
+    setFieldErr(null);
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/runs/${co.runId}/bakipay/disputes`, { checkoutRef: co.checkoutRef, amountPaise: p, claimedDate: date, note });
+      onDone();
+    } catch (e) {
+      setErr(e as ApiError);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section id="wrong-panel" className="panel stack-sm" aria-labelledby="wrong-h">
+      <h2 id="wrong-h">{t('baki.wrongTitle')}</h2>
+      <div className="field">
+        <label htmlFor="cash-amt">{t('baki.cashAmount')}</label>
+        <input id="cash-amt" className="input input-money" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={fieldErr ? true : undefined} aria-describedby="cash-err" />
+        <span id="cash-err" className="field-error" aria-live="polite">
+          {fieldErr}
+        </span>
+      </div>
+      <p className="label">{t('baki.wrongWhen', { amount: amount ? `₹${amount}` : '' })}</p>
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => send(t('baki.chipTuesday'), t('baki.chipCashNote'))}>
+          {t('baki.chipTuesdayCash')}
+        </button>
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => setOtherDay('')}>
+          {t('baki.chipAnotherDay')}
+        </button>
+        <button type="button" className="chip-btn" disabled={busy} onClick={() => setNotSure(true)}>
+          {t('baki.chipNotSure')}
+        </button>
+      </div>
+      {otherDay !== null && (
+        <div className="row" style={{ alignItems: 'flex-end' }}>
+          <div className="field" style={{ flex: 1 }}>
+            <label htmlFor="cash-date">{t('baki.cashDate')}</label>
+            <input id="cash-date" className="input" value={otherDay} onChange={(e) => setOtherDay(e.target.value)} />
+          </div>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => send(otherDay, t('baki.chipCashNote'))}>
+            {t('baki.cashSubmit')}
+          </button>
+        </div>
+      )}
+      {notSure && (
+        <Notice tone="info">
+          <p>{t('baki.notSureBody', { today: inr(co.ledger.openCurrentPaise) })}</p>
+        </Notice>
+      )}
+      <p className="small muted">{t('baki.cashWhatHappens')}</p>
+      <InlineError error={err} />
+    </section>
+  );
+}
+
+function ResultView({ co, p, headRef, onStartOver }: { co: Loaded; p: Payment; headRef: React.Ref<HTMLHeadingElement>; onStartOver: () => void }) {
   const { t, locale } = useI18n();
   if (p.status === 'CONFIRMED' && p.receiptId) {
     return (
       <>
         <Receipt
           headingRef={headRef}
-          title={t('baki.paymentRecorded')}
+          title={t('baki.received', { amount: inr(p.amountPaise) })}
           receiptId={p.receiptId}
           amountPaise={p.amountPaise}
           to={co.merchant.name}
@@ -495,16 +631,21 @@ function ResultView({ co, p, headRef, onStartOver }: { co: Extract<Checkout, { p
           confirmedAt={p.confirmedAt}
           lines={p.items.map((i) => ({ label: i.kind === 'CURRENT' ? t('baki.todaysBill') : `${i.label} · ${fmtDate(i.date, locale)}`, paise: i.amountPaise }))}
           after={
-            <dl className="kv">
-              <dt className="kv-total">{t('baki.oldNowShort')}</dt>
-              <dd className="kv-total">
-                <Money paise={co.ledger.openOldPaise} />
-              </dd>
-              <dt>{t('baki.todayNowShort')}</dt>
-              <dd>
-                <Money paise={co.ledger.openCurrentPaise} />
-              </dd>
-            </dl>
+            <>
+              <dl className="kv">
+                <dt className="kv-total">{t('baki.bakiNow')}</dt>
+                <dd className="kv-total">
+                  <Money paise={co.ledger.openOldPaise} />
+                </dd>
+                <dt>{t('baki.todayNowShort')}</dt>
+                <dd>
+                  <Money paise={co.ledger.openCurrentPaise} />
+                </dd>
+              </dl>
+              <p className="soundbox-line">
+                <Icon name="speaker" size={18} /> {t('baki.soundboxLine', { amount: inr(p.amountPaise) })}
+              </p>
+            </>
           }
         />
         <p className="small muted">{t('baki.sameReceipt')}</p>
@@ -550,79 +691,5 @@ function ResultView({ co, p, headRef, onStartOver }: { co: Extract<Checkout, { p
         </button>
       )}
     </>
-  );
-}
-
-function DisputeSheet({ open, onClose, co, onDone }: { open: boolean; onClose: () => void; co: Extract<Checkout, { personaRequired: false }>; onDone: () => void }) {
-  const { t } = useI18n();
-  const [amount, setAmount] = useState('');
-  const [date, setDate] = useState('');
-  const [note, setNote] = useState('');
-  const [fieldErr, setFieldErr] = useState<string | null>(null);
-  const [err, setErr] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const p = parseWholeRupees(amount);
-    if (p === null) {
-      setFieldErr(t('baki.partialInvalid'));
-      return;
-    }
-    setFieldErr(null);
-    setBusy(true);
-    setErr(null);
-    try {
-      await post(`/runs/${co.runId}/bakipay/disputes`, { checkoutRef: co.checkoutRef, amountPaise: p, claimedDate: date, note });
-      onDone();
-      onClose();
-    } catch (e2) {
-      setErr(e2 as ApiError);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Sheet open={open} onClose={onClose} title={t('baki.cashTitle')} id="cash">
-      <form className="stack" onSubmit={submit} noValidate>
-        <p className="muted">{t('baki.cashIntro')}</p>
-        {co.customer.id === 'sunita' && (
-          <div>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => {
-                setAmount('500');
-                setDate('Tue 24 Nov');
-                setNote(t('baki.cashExampleNote'));
-              }}
-            >
-              {t('baki.cashExample')}
-            </button>
-          </div>
-        )}
-        <div className="field">
-          <label htmlFor="cash-amt">{t('baki.cashAmount')}</label>
-          <input id="cash-amt" className="input input-money" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={fieldErr ? true : undefined} aria-describedby="cash-err" />
-          <span id="cash-err" className="field-error" aria-live="polite">
-            {fieldErr}
-          </span>
-        </div>
-        <div className="field">
-          <label htmlFor="cash-date">{t('baki.cashDate')}</label>
-          <input id="cash-date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="cash-note">{t('baki.cashNote')}</label>
-          <textarea id="cash-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={140} />
-        </div>
-        <Notice tone="info">
-          <p>{t('baki.cashWhatHappens')}</p>
-        </Notice>
-        <InlineError error={err} />
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-          {t('baki.cashSubmit')}
-        </button>
-      </form>
-    </Sheet>
   );
 }

@@ -86,7 +86,8 @@ export type Checkout =
   | (Base & { personaRequired: true; personaOption: { id: string; name: string } })
   | (Base & {
       personaRequired: false;
-      customer: { id: string; name: string };
+      customer: { id: string; name: string; payerType: 'FULL' | 'PARTS' | 'STOP' };
+      suggestion: { choice: 'TODAY' | 'FULL' | 'PARTIAL'; amountPaise: number; reasonCode: string } | null;
       ledger: { ledgerVersion: number; current: LedgerItem[]; old: LedgerItem[]; openCurrentPaise: number; openOldPaise: number; totalPaise: number };
       dispute: Dispute | null;
       lastDispute: Dispute | null;
@@ -111,6 +112,6 @@ export interface MerchantView {
   otherPayments: Payment[];
   disputes: Dispute[];
   corrections: Correction[];
-  customers: { id: string; name: string; openCurrentPaise: number; openOldPaise: number }[];
+  customers: { id: string; name: string; openCurrentPaise: number; openOldPaise: number; payerType: 'FULL' | 'PARTS' | 'STOP'; lastPaid: string; disputed: boolean }[];
   thresholdPaise: number;
 }

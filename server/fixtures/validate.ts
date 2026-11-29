@@ -11,7 +11,7 @@ export function validateFixtures(): { ok: boolean; checked: number; problems: st
     checked++;
     if (got !== want) problems.push(`${label}: got ${got}, expected ${want}`);
   };
-  const b = seedBakiPay({ ramesh: 'a', sunita: 'b', anil: 'c', kavita: 'd' });
+  const b = seedBakiPay({ ramesh: 'a', sunita: 'b', anil: 'c', kavita: 'd', amit: 'e' });
   expect('Ramesh full', allocate(b.customers.ramesh, 'FULL', undefined, false).amountPaise, rs(1240));
   expect('Sunita old', openOld(b.customers.sunita), rs(1150));
   expect('Anil full', allocate(b.customers.anil, 'FULL', undefined, false).amountPaise, rs(2000));

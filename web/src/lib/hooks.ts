@@ -89,3 +89,30 @@ export function safeStorage() {
     },
   };
 }
+
+/** Money count-up (600 ms, ease-out). With reduced motion the new value shows at once. */
+export function useCountUp(target: number, ms = 600) {
+  const [value, setValue] = useState(target);
+  const from = useRef(target);
+  useEffect(() => {
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || from.current === target) {
+      from.current = target;
+      setValue(target);
+      return;
+    }
+    const start = performance.now();
+    const a = from.current;
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / ms);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setValue(Math.round((a + (target - a) * eased) / 100) * 100);
+      if (k < 1) raf = requestAnimationFrame(tick);
+      else from.current = target;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return value;
+}

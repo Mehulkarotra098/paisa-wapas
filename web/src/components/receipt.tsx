@@ -11,6 +11,7 @@ export function Receipt({
   title,
   receiptId,
   amountPaise,
+  heroPaise,
   to,
   from,
   lines,
@@ -21,6 +22,8 @@ export function Receipt({
   title: string;
   receiptId: string;
   amountPaise: number;
+  /** optional animated value for the big amount (count-up); the receipt rows always show the exact amount */
+  heroPaise?: number;
   to: string;
   from?: string;
   lines: ReceiptLine[];
@@ -45,7 +48,7 @@ export function Receipt({
       <div className="receipt-body">
         <div className="spread">
           <span className="muted">{t('receipt.amount')}</span>
-          <Money paise={amountPaise} className="hero-amount" strong />
+          <Money paise={heroPaise ?? amountPaise} className="hero-amount" strong />
         </div>
         <dl className="kv">
           <dt>{t('receipt.id')}</dt>

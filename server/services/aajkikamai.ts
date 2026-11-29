@@ -43,6 +43,7 @@ export function riderView(ctx: Ctx, s: Session, runId: string) {
     activeRelease: releases.find((r) => r.status === 'PROCESSING') ?? null,
     disputes: doc.disputes,
     exceptions: doc.exceptions,
+    spends: doc.spends ?? [],
     destination: DESTINATION,
     feePaise: 0,
     explanation: reversed.length
@@ -268,6 +269,42 @@ export function injectReversal(ctx: Ctx, runId: string) {
     writeState(ctx.db, runId, M, st.version, st.doc);
     logEvent(ctx.db, runId, 'mock-platform', 'EARNING_REVERSED', { earningId: 'SW-4821', ref: REVERSED_ORDER_REF, exception: res.exception?.id ?? null });
     return res;
+  });
+  ctx.hub.notify(runId, M);
+  return out;
+}
+
+/** Simulated payment from the rider's demo balance (the "pay the mechanic" beat). Idempotent, never below zero. */
+export function spend(ctx: Ctx, s: Session, runId: string, body: { amountPaise?: unknown; payee?: unknown; idempotencyKey?: unknown }) {
+  activeRun(ctx.db, runId);
+  requireGrant(s, runId, RIDER);
+  const { amountPaise, payee, idempotencyKey } = body;
+  if (payee !== 'mechanic' || typeof amountPaise !== 'number' || !Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise % 100 !== 0 || !validKey(idempotencyKey)) {
+    throw new AppError('BAD_REQUEST', 400, 'Check the amount and try again.');
+  }
+  const payload = { amountPaise, payee };
+  const out = tx(ctx.db, () => {
+    const st = readState<AkState>(ctx.db, runId, M);
+    const doc = st.doc;
+    const replay = findCommand(ctx.db, runId, 'ak.spend', idempotencyKey, payload);
+    if (replay) return { spend: doc.spends.find((x) => x.id === replay)!, replayed: true };
+    if (amountPaise > doc.rider.balancePaise) throw new AppError('INSUFFICIENT_BALANCE', 422, 'Not enough in the demo wallet for this payment.');
+    doc.seq.spend += 1;
+    doc.rider.balancePaise -= amountPaise;
+    const sp = {
+      id: `SPD-${String(doc.seq.spend).padStart(3, '0')}`,
+      payee: 'mechanic' as const,
+      amountPaise,
+      receiptId: `DEMO-AK-PAY-${String(doc.seq.spend).padStart(3, '0')}`,
+      createdAt: nowIso(),
+      balanceAfterPaise: doc.rider.balancePaise,
+    };
+    doc.spends.push(sp);
+    writeState(ctx.db, runId, M, st.version, doc);
+    saveCommand(ctx.db, runId, 'ak.spend', idempotencyKey, RIDER, payload, sp.id);
+    insertReceipt(ctx.db, runId, sp.receiptId, 'aajkikamai-spend', sp.id, amountPaise, { ...sp, payeeName: 'Mechanic (demo)', simulation: true });
+    logEvent(ctx.db, runId, RIDER, 'DEMO_WALLET_PAYMENT', { spendId: sp.id, amountPaise });
+    return { spend: sp, replayed: false };
   });
   ctx.hub.notify(runId, M);
   return out;

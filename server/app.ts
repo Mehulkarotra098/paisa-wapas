@@ -180,6 +180,7 @@ export function createApp(opts: AppOptions) {
     }),
   );
   api.get('/runs/:runId/aajkikamai/releases/:id', wrap((req) => ak.getRelease(ctx, req.session, req.params.runId, req.params.id)));
+  api.post('/runs/:runId/aajkikamai/spend', wrap((req, res) => (res.status(201), ak.spend(ctx, req.session, req.params.runId, req.body ?? {}))));
   api.post('/runs/:runId/aajkikamai/disputes', wrap((req, res) => (res.status(201), ak.createRiderDispute(ctx, req.session, req.params.runId, req.body ?? {}))));
 
   /* ---- JOD ---- */

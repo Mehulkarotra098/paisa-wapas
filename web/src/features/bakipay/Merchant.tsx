@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError, get, post } from '../../lib/api';
-import { useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
+import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtTime, inr } from '../../components/ui';
+import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtDate, fmtTime, inr } from '../../components/ui';
 import type { MerchantView, Payment } from './types';
+import type { Key } from '../../locales/en';
 import { spokenINR } from '../../../../shared/money';
 
 function playChime() {
@@ -32,8 +33,9 @@ function playChime() {
 export function MerchantPage() {
   const [sp] = useSearchParams();
   const runId = sp.get('run') ?? '';
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const res = useResource(() => get<MerchantView>(`/runs/${runId}/bakipay/merchant`), [runId]);
+  const collected = useCountUp(res.data?.summary.collectedTodayPaise ?? 0);
   useRunStream(runId, res.reload);
   const headRef = useFocusHeading<HTMLHeadingElement>(runId);
   const [sound, setSound] = useState(false);
@@ -112,7 +114,7 @@ export function MerchantPage() {
 
         <div aria-live="polite" className="stack-sm">
           {announce && (
-            <Notice tone="ok" icon="speaker" title={announce}>
+            <Notice tone="ok" icon="speaker" title={t('merchant.soundboxLine', { text: announce })}>
               <p className="small">{sound ? t('merchant.announceSound') : t('merchant.announceText')}</p>
             </Notice>
           )}
@@ -125,7 +127,7 @@ export function MerchantPage() {
           <div className="kpis">
             <div className="kpi kpi-primary">
               <span className="small muted">{t('merchant.collected')}</span>
-              <Money paise={m.summary.collectedTodayPaise} />
+              <Money paise={collected} className="kpi-hero" />
               <span className="small muted">{t('merchant.receiptsN', { n: m.summary.receiptCount })}</span>
             </div>
             <div className="kpi">
@@ -153,6 +155,57 @@ export function MerchantPage() {
 
         <div className="layout-main-rail">
           <div className="stack">
+            <section className="panel stack-sm" aria-labelledby="cust-h">
+              <div className="panel-title">
+                <h2 id="cust-h">{t('merchant.pending')}</h2>
+                <span className="small muted">{t('merchant.pendingSort')}</span>
+              </div>
+              <table className="data stackable">
+                <caption className="sr-only">{t('merchant.pending')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('merchant.colCustomer')}</th>
+                    <th scope="col" className="r">
+                      {t('merchant.colBaki')}
+                    </th>
+                    <th scope="col">{t('merchant.colPayer')}</th>
+                    <th scope="col">{t('merchant.colLastPaid')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.customers.map((c) => (
+                    <tr key={c.id}>
+                      <td className="cell-head" data-label={t('merchant.colCustomer')}>
+                        {c.name}
+                        {c.openCurrentPaise > 0 && (
+                          <span className="hint" style={{ display: 'block', fontWeight: 400 }}>
+                            {t('merchant.todayOpen', { amount: inr(c.openCurrentPaise) })}
+                          </span>
+                        )}
+                      </td>
+                      <td className="r" data-label={t('merchant.colBaki')}>
+                        <Money paise={c.openOldPaise} strong />
+                        {c.disputed && (
+                          <span style={{ display: 'block' }}>
+                            <Badge tone="warn">{t('status.held')}</Badge>
+                          </span>
+                        )}
+                      </td>
+                      <td data-label={t('merchant.colPayer')}>
+                        <Badge tone={c.payerType === 'FULL' ? 'ok' : c.payerType === 'PARTS' ? 'warn' : 'bad'} icon={c.payerType === 'FULL' ? 'checkCircle' : c.payerType === 'PARTS' ? 'pause' : 'xCircle'}>
+                          {t(`merchant.payer.${c.payerType}` as Key)}
+                        </Badge>
+                      </td>
+                      <td className="num" data-label={t('merchant.colLastPaid')}>
+                        {fmtDate(c.lastPaid, locale)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="small muted">{t('merchant.thresholdNote', { threshold: inr(m.thresholdPaise) })}</p>
+            </section>
+
             <section className="panel stack" aria-labelledby="queue-h">
               <div className="panel-title">
                 <h2 id="queue-h">{t('merchant.needsReview')}</h2>
@@ -180,10 +233,15 @@ export function MerchantPage() {
                   <p className="small muted">{t('merchant.cashNotCollection')}</p>
                   <div className="row">
                     <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => act(d.id, () => post(`/runs/${runId}/bakipay/disputes/${d.id}/review`, { decision: 'confirm' }))}>
-                      {t('merchant.confirmCash', { amount: inr(d.amountPaise) })}
+                      {t('merchant.yesReceived', { amount: inr(d.amountPaise) })}
                     </button>
-                    <button type="button" className="btn btn-danger btn-sm" disabled={busy !== null} onClick={() => setRejecting({ kind: 'dispute', id: d.id })}>
-                      {t('merchant.reject')}
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      disabled={busy !== null}
+                      onClick={() => act(d.id, () => post(`/runs/${runId}/bakipay/disputes/${d.id}/review`, { decision: 'reject', reason: t('merchant.notReceivedReason') }))}
+                    >
+                      {t('merchant.notReceived')}
                     </button>
                   </div>
                 </article>
@@ -278,36 +336,6 @@ export function MerchantPage() {
           </div>
 
           <aside className="stack rail-sticky" aria-label={t('merchant.sideAria')}>
-            <section className="panel stack-sm" aria-labelledby="cust-h">
-              <h2 id="cust-h">{t('merchant.customers')}</h2>
-              <table className="data">
-                <caption className="sr-only">{t('merchant.customers')}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('merchant.colCustomer')}</th>
-                    <th scope="col" className="r">
-                      {t('merchant.colToday')}
-                    </th>
-                    <th scope="col" className="r">
-                      {t('merchant.colOld')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {m.customers.map((c) => (
-                    <tr key={c.id}>
-                      <td>{c.name}</td>
-                      <td className="r">
-                        <Money paise={c.openCurrentPaise} />
-                      </td>
-                      <td className="r">
-                        <Money paise={c.openOldPaise} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
             {m.corrections.length > 0 && (
               <section className="panel panel-evidence stack-sm" aria-labelledby="corr-h">
                 <h2 id="corr-h">{t('merchant.corrections')}</h2>

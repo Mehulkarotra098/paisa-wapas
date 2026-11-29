@@ -138,6 +138,23 @@ describe('AajKiKamai API', () => {
     expect(end.body.rider.balancePaise).toBe(222600);
   });
 
+  it('paying the mechanic ₹1,500 from the demo wallet leaves ₹726, once, and never below zero', async () => {
+    const p = await presenterWithStage(t.base);
+    const run = p.runId('ak-normal');
+    const early = await p.c.post<Any>(`/runs/${run}/aajkikamai/spend`, { amountPaise: 150000, payee: 'mechanic', idempotencyKey: key() });
+    expect(early.body.error.code).toBe('INSUFFICIENT_BALANCE');
+    await release(p.c, run, 210600);
+    const k = key();
+    const [a, b] = await Promise.all([
+      p.c.post<Any>(`/runs/${run}/aajkikamai/spend`, { amountPaise: 150000, payee: 'mechanic', idempotencyKey: k }),
+      p.c.post<Any>(`/runs/${run}/aajkikamai/spend`, { amountPaise: 150000, payee: 'mechanic', idempotencyKey: k }),
+    ]);
+    expect(a.body.spend.id).toBe(b.body.spend.id);
+    const v = await p.c.get<Any>(`/runs/${run}/aajkikamai`);
+    expect(v.body.rider.balancePaise).toBe(72600);
+    expect(v.body.spends).toHaveLength(1);
+  });
+
   it('a session without the rider persona cannot read or release', async () => {
     const p = await presenterWithStage(t.base);
     const run = p.runId('ak-normal');

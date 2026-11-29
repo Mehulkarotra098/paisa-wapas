@@ -16,12 +16,15 @@ export interface LedgerItem {
   openPaise: Paise;
   seq: number;
 }
+export type PayerType = 'FULL' | 'PARTS' | 'STOP';
 export interface Customer {
   id: string;
   name: string;
   ledgerVersion: number;
   items: LedgerItem[];
   stageNote?: string;
+  payerType: PayerType;
+  lastPaid: string;
 }
 export interface Checkout {
   ref: string;
@@ -108,7 +111,9 @@ export interface BakiState {
   seq: { quote: number; payment: number; receipt: number; dispute: number };
 }
 
-export const CUSTOMER_IDS = ['ramesh', 'sunita', 'anil', 'kavita'] as const;
+export const CUSTOMER_IDS = ['ramesh', 'sunita', 'anil', 'kavita', 'amit'] as const;
+/** Fixture: a customer who usually pays in parts is offered ₹500 at a time. */
+export const PART_SUGGESTION_PAISE = rs(500);
 export type CustomerId = (typeof CUSTOMER_IDS)[number];
 
 function item(id: string, kind: ItemKind, label: string, date: string, rupees: number, seq: number): LedgerItem {
@@ -125,10 +130,12 @@ export function seedBakiPay(refs: Record<CustomerId, string>): BakiState {
       ledgerVersion: 1,
       items: [
         item('R-CUR-1', 'CURRENT', "Today's bill", FIXTURE_DATE, 300, 10),
-        item('R-OLD-1', 'OLD', 'Atta', '2026-11-14', 450, 1),
-        item('R-OLD-2', 'OLD', 'Dal', '2026-11-19', 320, 2),
-        item('R-OLD-3', 'OLD', 'Tel (cooking oil)', '2026-11-24', 170, 3),
+        item('R-OLD-1', 'OLD', 'Atta', '2026-10-12', 450, 1),
+        item('R-OLD-2', 'OLD', 'Dal', '2026-10-18', 320, 2),
+        item('R-OLD-3', 'OLD', 'Tel (cooking oil)', '2026-10-24', 170, 3),
       ],
+      payerType: 'FULL',
+      lastPaid: '2026-10-30',
     },
     sunita: {
       id: 'sunita',
@@ -136,11 +143,13 @@ export function seedBakiPay(refs: Record<CustomerId, string>): BakiState {
       ledgerVersion: 1,
       items: [
         item('S-CUR-1', 'CURRENT', "Today's bill", FIXTURE_DATE, 180, 10),
-        item('S-OLD-1', 'OLD', 'Groceries', '2026-11-05', 400, 1),
-        item('S-OLD-2', 'OLD', 'Groceries', '2026-11-12', 500, 2),
-        item('S-OLD-3', 'OLD', 'Groceries', '2026-11-19', 250, 3),
+        item('S-OLD-1', 'OLD', 'Atta', '2026-11-12', 450, 1),
+        item('S-OLD-2', 'OLD', 'Dal', '2026-11-15', 320, 2),
+        item('S-OLD-3', 'OLD', 'Tel (cooking oil)', '2026-11-18', 380, 3),
       ],
-      stageNote: 'Says she paid ₹500 cash on Tue 24 Nov',
+      stageNote: 'Says ₹500 was paid in cash on Tuesday',
+      payerType: 'PARTS',
+      lastPaid: '2026-11-10',
     },
     anil: {
       id: 'anil',
@@ -151,6 +160,8 @@ export function seedBakiPay(refs: Record<CustomerId, string>): BakiState {
         item('A-OLD-1', 'OLD', 'Monthly ration', '2026-11-01', 1800, 1),
       ],
       stageNote: 'Threshold test: full balance exactly ₹2,000',
+      payerType: 'FULL',
+      lastPaid: '2026-10-28',
     },
     kavita: {
       id: 'kavita',
@@ -161,6 +172,17 @@ export function seedBakiPay(refs: Record<CustomerId, string>): BakiState {
         item('K-OLD-1', 'OLD', 'Monthly ration', '2026-11-01', 1600, 1),
       ],
       stageNote: 'Threshold test: full balance ₹2,001 needs merchant approval',
+      payerType: 'PARTS',
+      lastPaid: '2026-11-03',
+    },
+    amit: {
+      id: 'amit',
+      name: 'Amit',
+      ledgerVersion: 1,
+      items: [item('M-CUR-1', 'CURRENT', "Today's bill", FIXTURE_DATE, 150, 10), item('M-OLD-1', 'OLD', 'Monthly ration', '2026-09-05', 2100, 1)],
+      stageNote: 'Shop has paused credit',
+      payerType: 'STOP',
+      lastPaid: '2026-09-15',
     },
   };
   const checkouts: Record<string, Checkout> = {};
@@ -259,6 +281,30 @@ export function allocate(c: Customer, choice: Choice, requestedPaise: Paise | un
   if (curPaid) allocations.push({ kind: 'CURRENT_BILL', amountPaise: curPaid });
   if (oldPaid) allocations.push({ kind: 'OLD_DUES', amountPaise: oldPaid });
   return { amountPaise: amount, allocations, items, remainingOldPaise: old - oldPaid, remainingCurrentPaise: cur - curPaid };
+}
+
+export interface Suggestion {
+  choice: Choice;
+  amountPaise: Paise;
+  reasonCode: 'SUGGEST_FULL_HABIT' | 'SUGGEST_PART' | 'SUGGEST_PART_AFTER_CORRECTION' | 'SUGGEST_TODAY_WHILE_HELD' | 'SUGGEST_TODAY_STOP_CREDIT';
+}
+/** Code picks the suggested amount from the payer's fixture habit and the open balance. The customer can always choose otherwise. */
+export function suggest(c: Customer, disputeOpen: boolean, corrected: boolean): Suggestion | null {
+  const cur = openCurrent(c);
+  const old = openOld(c);
+  const total = cur + old;
+  if (total === 0) return null;
+  if (disputeOpen || c.payerType === 'STOP' || old === 0) {
+    if (cur === 0) return null;
+    return { choice: 'TODAY', amountPaise: cur, reasonCode: disputeOpen ? 'SUGGEST_TODAY_WHILE_HELD' : c.payerType === 'STOP' ? 'SUGGEST_TODAY_STOP_CREDIT' : 'SUGGEST_FULL_HABIT' };
+  }
+  if (c.payerType === 'FULL') return { choice: 'FULL', amountPaise: total, reasonCode: 'SUGGEST_FULL_HABIT' };
+  const part = Math.min(total, Math.max(cur, PART_SUGGESTION_PAISE));
+  return {
+    choice: part === total ? 'FULL' : part === cur ? 'TODAY' : 'PARTIAL',
+    amountPaise: part,
+    reasonCode: corrected ? 'SUGGEST_PART_AFTER_CORRECTION' : 'SUGGEST_PART',
+  };
 }
 
 export function requiresMerchantApproval(amountPaise: Paise): boolean {
