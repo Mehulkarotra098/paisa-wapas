@@ -77,13 +77,17 @@ test.describe('AajKiKamai', () => {
   });
 
   test('AK-06 a declined release says no money moved and frees the amount', async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
     const { run } = await freshStage(context);
     await api(context, 'POST', `/demo/runs/${run('ak-normal')}/provider`, { nextOutcome: 'DECLINE' });
     await page.goto(`/aajkikamai?run=${run('ak-normal')}`);
     await page.getByRole('button', { name: 'Release ₹2,106' }).click();
     await expect(page.getByRole('heading', { name: "The release didn't go through" })).toBeVisible();
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('button', { name: 'Release ₹2,106' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your earnings' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Release ₹2,106' })).toBeVisible({ timeout: 15000 });
+    expect(errors).toEqual([]);
   });
 });
 

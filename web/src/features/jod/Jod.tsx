@@ -805,6 +805,14 @@ export function JodDraftPage() {
                 </li>
               ))}
             </ol>
+            <ol className="stepper" aria-label={t('jod.ranAria')}>
+              {(['read', 'match', 'confirm', 'form'] as const).map((k) => (
+                <li key={k} data-state="done">
+                  <Icon name="checkCircle" size={16} /> {t(`jod.ran.${k}` as Key)}
+                </li>
+              ))}
+            </ol>
+            <p className="small muted">{t('jod.ranNote')}</p>
             {c.postSubmissionNotice && (
               <Notice tone="warn" title={t('jod.changedAfterSubmitTitle')}>
                 <p>{t('jod.changedAfterSubmitBody')}</p>
