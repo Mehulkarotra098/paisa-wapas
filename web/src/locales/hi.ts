@@ -98,6 +98,7 @@ export const hi: Messages = {
   'status.held': 'Held',
   'baki.loadingLedger': 'Khata check ho raha hai…',
   'baki.scanTitle': 'Pay karne ke liye scan karein',
+  'baki.scanHintEmbedded': 'Bagal wala code phone se scan karein, ya yahin aage badhein.',
   'baki.scanHint': 'Phone camera se scan karein. Code mein sirf checkout link hai, balance nahi.',
   'baki.aaj': 'Aaj',
   'baki.baki': 'Baki',

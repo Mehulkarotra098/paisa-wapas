@@ -106,6 +106,7 @@ export const en = {
   'status.held': 'Held',
   'baki.loadingLedger': 'Checking the ledger…',
   'baki.scanTitle': 'Scan to pay',
+  'baki.scanHintEmbedded': 'Scan the code beside this screen with your phone, or continue here.',
   'baki.scanHint': 'Scan with your phone camera. The code holds only a checkout link, never a balance.',
   'baki.aaj': 'Aaj · today',
   'baki.baki': 'Baki · old dues',

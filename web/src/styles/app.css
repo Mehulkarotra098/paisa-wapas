@@ -1818,3 +1818,13 @@ s.money {
   color: var(--gold);
   flex-shrink: 0;
 }
+
+/* stage: the customer panel shows a quiet scan mark; the live QR sits in the scan card beside it */
+.scan-sheet-embedded {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+  color: var(--navy);
+  opacity: 0.85;
+}

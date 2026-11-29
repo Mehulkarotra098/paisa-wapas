@@ -245,10 +245,17 @@ export function CheckoutPage() {
           <PageHeading ref={headRef} eyebrow={co.merchant.name}>
             {t('baki.scanTitle')}
           </PageHeading>
-          <div className="scan-sheet">
-            <LiveQr checkoutRef={co.checkoutRef} size="lg" showCopy={false} />
-          </div>
-          <p className="small muted">{t('baki.scanHint')}</p>
+          {/* on the stage the scan card beside this panel already shows the live QR: one code on screen, not two */}
+          {isEmbedded ? (
+            <div className="scan-sheet scan-sheet-embedded" aria-hidden="true">
+              <Icon name="qr" size={56} />
+            </div>
+          ) : (
+            <div className="scan-sheet">
+              <LiveQr checkoutRef={co.checkoutRef} size="lg" showCopy={false} />
+            </div>
+          )}
+          <p className="small muted">{isEmbedded ? t('baki.scanHintEmbedded') : t('baki.scanHint')}</p>
           <button type="button" className="btn btn-primary btn-block" onClick={() => setScanned(true)}>
             <Icon name="qr" size={18} /> {t('console.simulateScan')}
           </button>
