@@ -15,6 +15,7 @@ import { ConsolePage } from './features/demo/Console';
 import { StagePage } from './features/demo/Stage';
 import { ReceiptPage, ResultsPage, RoadmapPage, SplitPage } from './features/demo/Pages';
 import { AppShell, PageHeading } from './components/ui';
+import { PitchDeckPage } from './features/pitch/PitchDeck';
 import { Link } from 'react-router-dom';
 
 function TitleSync() {
@@ -63,6 +64,8 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<Navigate to="/stage" replace />} />
           <Route path="/stage" element={<StagePage />} />
+          <Route path="/pitchdeck" element={<PitchDeckPage />} />
+          <Route path="/pitch-deck" element={<PitchDeckPage />} />
           <Route path="/demo" element={<ConsolePage />} />
           <Route path="/demo/results" element={<ResultsPage />} />
           <Route path="/demo/roadmap" element={<RoadmapPage />} />
