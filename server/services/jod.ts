@@ -110,10 +110,10 @@ export async function createCase(ctx: Ctx, s: Session, runId: string, body: { fy
 
 export async function importSamples(ctx: Ctx, s: Session, runId: string, caseId: string, body: { sampleSet?: unknown }) {
   const sampleSet = body.sampleSet === 'missing-26as' ? 'missing-26as' : body.sampleSet === 'complete' ? 'complete' : null;
-  if (!sampleSet) throw new AppError('UNSUPPORTED_INPUT', 422, 'This demo only reads its own sample records.');
+  if (!sampleSet) throw new AppError('UNSUPPORTED_INPUT', 422, 'JOD reads connected records only; file upload is not available yet.');
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
-    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a demo submission.');
+    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a practice submission.');
     if (c.imported && c.sampleSet === sampleSet) return; // idempotent re-import
     c.imported = true;
     c.sampleSet = sampleSet;
@@ -134,7 +134,7 @@ export async function confirm(ctx: Ctx, s: Session, runId: string, caseId: strin
   if (typeof field !== 'string' || typeof caseVersion !== 'number') throw new AppError('BAD_REQUEST', 400, 'Missing confirmation.');
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
-    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a demo submission.');
+    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a practice submission.');
     if (caseVersion !== c.version) throw new AppError('CASE_STALE', 409, 'Your records changed. Review the latest version.', true);
     if (!c.imported && field !== 'add26as') throw new AppError('NO_SOURCES', 422, 'Add the sample records first.');
     if (field === 'rowsConfirmed') {
@@ -181,7 +181,7 @@ export async function confirm(ctx: Ctx, s: Session, runId: string, caseId: strin
 export async function createDraft(ctx: Ctx, s: Session, runId: string, caseId: string) {
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
-    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a demo submission.');
+    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a practice submission.');
     if (c.draft && c.draft.caseVersion === c.version) return; // idempotent
     doc.seq.draft += 1;
     c.draft = buildDraft(doc, c, doc.seq.draft, nowIso());
@@ -198,7 +198,7 @@ export async function approveDraft(ctx: Ctx, s: Session, runId: string, caseId: 
     if (body.draftVersion !== c.draft.version || c.draft.caseVersion !== c.version) {
       throw new AppError('DRAFT_STALE', 409, 'Your records changed after this draft. Review the new draft before approving.', true);
     }
-    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a demo submission.');
+    if (c.submission) throw new AppError('ALREADY_SUBMITTED', 409, 'This draft was already used for a practice submission.');
     c.approval = { draftVersion: c.draft.version, caseVersion: c.version, at: nowIso() };
     await logEvent(ctx.db, runId, RIDER, 'DRAFT_APPROVED', { draftVersion: c.draft.version, caseVersion: c.version });
   });
@@ -226,7 +226,7 @@ export async function demoSubmission(ctx: Ctx, s: Session, runId: string, caseId
     requireApproved(doc, c);
     if (body.draftVersion !== c.draft!.version) throw new AppError('DRAFT_STALE', 409, 'Approve the current draft first.', true);
     c.submission = {
-      ack: `DEMO-ACK-${String(randomInt(100000, 999999))}`,
+      ack: `PRACTICE-ACK-${String(randomInt(100000, 999999))}`,
       at: nowIso(),
       draftVersion: c.draft!.version,
       demoCode: String(randomInt(100000, 999999)),
@@ -238,10 +238,10 @@ export async function demoSubmission(ctx: Ctx, s: Session, runId: string, caseId
 export async function demoVerification(ctx: Ctx, s: Session, runId: string, caseId: string, body: { demoCode?: unknown }) {
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
-    if (!c.submission) throw new AppError('SUBMISSION_REQUIRED', 409, 'Record the demo submission first.');
+    if (!c.submission) throw new AppError('SUBMISSION_REQUIRED', 409, 'Record the practice submission first.');
     if (c.verification) return;
     if (typeof body.demoCode !== 'string' || body.demoCode !== c.submission.demoCode) {
-      throw new AppError('DEMO_CODE_MISMATCH', 422, 'That demo code does not match. Use the code shown on this screen.');
+      throw new AppError('DEMO_CODE_MISMATCH', 422, 'That practice code does not match. Use the code shown on this screen.');
     }
     c.verification = { at: nowIso() };
     await logEvent(ctx.db, runId, RIDER, 'DEMO_E_VERIFICATION_RECORDED', { ack: c.submission.ack });
@@ -254,7 +254,7 @@ export async function confirmRaksha(ctx: Ctx, s: Session, runId: string, caseId:
   return await mutate(ctx, s, runId, async (doc) => {
     const c = getCase(doc, caseId);
     if (c.raksha) return; // already covered
-    if (!c.verification) throw new AppError('VERIFICATION_REQUIRED', 409, 'Finish the demo e-verification first.');
+    if (!c.verification) throw new AppError('VERIFICATION_REQUIRED', 409, 'Finish the practice e-verify first.');
     const offer = rakshaOffer(c);
     if (!offer) throw new AppError('RAKSHA_NOT_ELIGIBLE', 422, 'The estimate is too small for a cover in this demo.');
     c.raksha = { ...offer, at: nowIso() };

@@ -236,7 +236,7 @@ describe('JOD fixture arithmetic', () => {
     expect(d.presumptiveIncomePaise).toBe(rs(43920));
     expect(d.illustrativeTaxPaise).toBe(0);
     expect(d.estimatedRefundPaise).toBe(rs(3960));
-    expect(d.form).toBe('ITR-4 · Section 44AD (demo)');
+    expect(d.form).toBe('ITR-4 · Section 44AD');
   });
 
   it('preview: estimate ₹3,960 either way; gross ₹7,32,000 / ₹7,20,000 by choice; none for review cases', () => {

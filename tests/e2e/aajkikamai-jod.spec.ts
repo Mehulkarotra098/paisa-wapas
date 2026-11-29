@@ -101,7 +101,7 @@ test.describe('JOD', () => {
     await page.goto(`/jod?run=${run('jod-normal')}`);
     await expect(page.getByRole('heading', { name: 'Prepare your return' })).toBeVisible();
     await shot(page, info, 'jod-start');
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     await expect(page.getByRole('heading', { name: 'Review your records' })).toBeVisible();
     await expect(page.getByText('No Form 16')).toBeVisible();
     await expect(page.locator('.stmt-grid')).toContainText('194-O · 0.1%');
@@ -129,8 +129,8 @@ test.describe('JOD', () => {
     await expect(sum).toContainText('₹7,32,000');
     await expect(sum).toContainText('₹43,920');
     await expect(sum).toContainText('₹3,960');
-    await expect(page.getByText('ITR-4 · Section 44AD (demo)')).toBeVisible();
-    await expect(page.getByText('Demo portal — not real')).toBeVisible();
+    await expect(page.getByText('ITR-4 · Section 44AD', { exact: true })).toBeVisible();
+    await expect(page.getByText('Practice portal · nothing is filed')).toBeVisible();
     await shot(page, info, 'jod-draft', true);
     const link = page.getByRole('link', { name: /Go to official e-Filing/ });
     await expect(link).toHaveAttribute('href', 'https://www.incometax.gov.in/iec/foportal/');
@@ -141,11 +141,11 @@ test.describe('JOD', () => {
     const st = page.locator('dl.kv').filter({ hasText: 'Official portal' });
     await expect(st).toContainText('Opened');
     await expect(st.locator('dd').nth(1)).toHaveText('Not yet');
-    await page.getByRole('button', { name: 'Submit & e-verify (demo)' }).click();
+    await page.getByRole('button', { name: 'Practice submit & e-verify' }).click();
     await expect(page.getByRole('heading', { name: 'Review-ready draft done' })).toBeVisible();
-    await expect(page.getByText('Demo submission and demo e-verification recorded.')).toBeVisible();
-    await expect(st).toContainText(/Demo recorded \(DEMO-ACK-\d{6}\)/);
-    await expect(st).toContainText('Demo verified');
+    await expect(page.getByText('Practice submission and practice e-verify recorded.')).toBeVisible();
+    await expect(st).toContainText(/Practice recorded \(PRACTICE-ACK-\d{6}\)/);
+    await expect(st).toContainText('Practice verified');
     await shot(page, info, 'jod-verified', true);
     const ak = await api(context, 'GET', `/runs/${run('ak-normal')}/aajkikamai`);
     expect(ak.rider.balancePaise).toBe(12000);
@@ -154,7 +154,7 @@ test.describe('JOD', () => {
   test('JD-02 "Already in the total" keeps ₹7,20,000; "Need to verify" blocks approval', async ({ page, context }) => {
     const { run } = await freshStage(context);
     await page.goto(`/jod?run=${run('jod-normal')}`);
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     await page.getByRole('button', { name: 'Need to verify' }).click();
     await page.getByRole('button', { name: 'Review & file — ₹99' }).click();
     await page.getByRole('checkbox', { name: /checked these rows/ }).check();
@@ -172,7 +172,7 @@ test.describe('JOD', () => {
   test('JD-04 mismatch: ₹1,560 matched, ₹2,400 held for the deductor, acknowledged before approval', async ({ page, context }, info) => {
     const { run } = await freshStage(context);
     await page.goto(`/jod?run=${run('jod-mismatch')}`);
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     const hold = page.locator('.hold-card').filter({ hasText: 'unmatched' });
     await expect(hold).toContainText('₹2,400 unmatched · Zomato');
     await expect(hold).toContainText("Zomato hasn't reported it yet.");
@@ -196,11 +196,11 @@ test.describe('JOD', () => {
     const { run } = await freshStage(context);
     await page.goto(`/jod?run=${run('jod-normal')}`);
     await page.getByRole('radio', { name: /^FY 2024–25/ }).check();
-    await page.getByRole('button', { name: 'Use sample records' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
     await expect(page.getByRole('alert')).toContainText('only prepares FY 2025–26');
     await page.getByRole('radio', { name: 'FY 2025–26 · AY 2026–27' }).check();
-    await page.getByRole('button', { name: 'Use sample records' }).click();
-    await page.getByRole('button', { name: 'Your situation (sample profile)' }).click();
+    await page.getByRole('button', { name: 'Use connected records' }).click();
+    await page.getByRole('button', { name: 'Your situation' }).click();
     await page.getByRole('radio', { name: 'Some in cash' }).check();
     await expect(page.getByText('Needs tax review').first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Review & file — ₹99' })).toBeDisabled();

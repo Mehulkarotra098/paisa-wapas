@@ -196,7 +196,7 @@ describe('JOD API', () => {
       illustrativeTaxPaise: 0,
       matchedCreditsPaise: 396000,
       estimatedRefundPaise: 396000,
-      form: 'ITR-4 · Section 44AD (demo)',
+      form: 'ITR-4 · Section 44AD',
     });
     // skip approval
     const skip = await p.c.post<Any>(`/runs/${run}/jod/cases/${caseId}/demo-submission`, { draftVersion: draft.version });
@@ -212,7 +212,7 @@ describe('JOD API', () => {
     expect(h.body.taxCase.status).toBe('DRAFT_APPROVED'); // opening the link is not a submission
     const sub = await p.c.post<Any>(`/runs/${run}/jod/cases/${caseId}/demo-submission`, { draftVersion: draft.version });
     expect(sub.body.taxCase.status).toBe('DEMO_SUBMITTED');
-    expect(sub.body.taxCase.submission.ack).toMatch(/^DEMO-ACK-\d{6}$/);
+    expect(sub.body.taxCase.submission.ack).toMatch(/^PRACTICE-ACK-\d{6}$/);
     const wrong = await p.c.post<Any>(`/runs/${run}/jod/cases/${caseId}/demo-verification`, { demoCode: 'nope' });
     expect(wrong.status).toBe(422);
     const ver = await p.c.post<Any>(`/runs/${run}/jod/cases/${caseId}/demo-verification`, { demoCode: sub.body.taxCase.submission.demoCode });

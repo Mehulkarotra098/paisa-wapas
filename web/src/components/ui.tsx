@@ -83,6 +83,52 @@ const paths: Record<string, ReactNode> = {
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
     </>
   ),
+  store: (
+    <>
+      <path d="M4 9.5V20h16V9.5" />
+      <path d="M3 9.5L5 4h14l2 5.5c0 1.4-1.1 2.5-2.5 2.5S16 10.9 16 9.5c0 1.4-1.1 2.5-2.5 2.5S11 10.9 11 9.5c0 1.4-1.1 2.5-2.5 2.5S6 10.9 6 9.5c0 1.4-1.1 2.5-2.5 2.5" />
+      <path d="M10 20v-5h4v5" />
+    </>
+  ),
+  bike: (
+    <>
+      <circle cx="6" cy="16.5" r="3.5" />
+      <circle cx="18" cy="16.5" r="3.5" />
+      <path d="M6 16.5l3.5-7h5l3.5 7M9.5 9.5L8 6.5H5.5M14.5 9.5l-2 7" />
+    </>
+  ),
+  bank: (
+    <>
+      <path d="M3.5 9.5L12 4.5l8.5 5" />
+      <path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3.5l7.5 3v5.2c0 4.4-3.1 7.6-7.5 8.8-4.4-1.2-7.5-4.4-7.5-8.8V6.5z" />
+      <path d="M8.8 12.2l2.3 2.3 4.2-4.4" />
+    </>
+  ),
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
+  refresh: (
+    <>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+      <path d="M19.5 4.5v4.2h-4.2" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+  badgeCheck: (
+    <>
+      <path d="M12 2.8l2.3 1.7 2.8-.2.9 2.7 2.3 1.6-.9 2.7.9 2.7-2.3 1.6-.9 2.7-2.8-.2L12 21.2l-2.3-1.7-2.8.2-.9-2.7-2.3-1.6.9-2.7-.9-2.7 2.3-1.6.9-2.7 2.8.2z" />
+      <path d="M8.6 12.2l2.3 2.3 4.5-4.6" />
+    </>
+  ),
 };
 export type IconName = keyof typeof paths;
 export function Icon({ name, label, size = 20 }: { name: IconName; label?: string; size?: number }) {
@@ -109,10 +155,10 @@ export function Icon({ name, label, size = 20 }: { name: IconName; label?: strin
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect width="40" height="40" rx="11" fill="#F97316" />
-      <path d="M13 12.5h14M13 17.5h14M17.5 12.5c4.8 0 7 2.1 7 5s-2.2 5-7 5h-3l8.5 7" fill="none" stroke="#002E6E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M31.5 26.5a12 12 0 0 1-4 4.6" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M26 33l1.6-2.1-2.5-.7" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <rect width="40" height="40" rx="11" fill="#C9A227" />
+      <path d="M13 12.5h14M13 17.5h14M17.5 12.5c4.8 0 7 2.1 7 5s-2.2 5-7 5h-3l8.5 7" fill="none" stroke="#001A40" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M31.5 26.5a12 12 0 0 1-4 4.6" fill="none" stroke="#001A40" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M26 33l1.6-2.1-2.5-.7" fill="none" stroke="#001A40" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -258,8 +304,8 @@ export function ErrorState({ error, onRetry, homeLink = true }: { error: ApiErro
           </button>
         )}
         {homeLink && (
-          <Link to="/demo" className="btn btn-quiet btn-sm">
-            {t('common.backToConsole')}
+          <Link to="/" className="btn btn-quiet btn-sm">
+            {t('common.backHome')}
           </Link>
         )}
       </div>
@@ -295,6 +341,18 @@ export function LangSwitch() {
   );
 }
 
+/** The one honesty marker, like a payments dashboard in test mode: a small badge in the app bar. */
+export function TestModeBadge() {
+  const { t } = useI18n();
+  return (
+    <span className="test-badge" title={t('shell.testModeLong')}>
+      <span className="test-dot" aria-hidden="true" />
+      <span className="test-short">{t('shell.testMode')}</span>
+      <span className="test-long">{t('shell.testModeLong').replace(t('shell.testMode'), '')}</span>
+    </span>
+  );
+}
+
 /** True when this page is shown inside a stage frame (phone frame or merchant panel). */
 export const isEmbedded = (() => {
   try {
@@ -314,10 +372,8 @@ export function AppShell({ module, persona, children, stage = false, right }: { 
           <BrandMark size={28} />
           <span style={{ minWidth: 0 }}>
             <span className="appbar-title">{module ?? 'Paisa Wapas'}</span>
-            <span className="appbar-sub">{persona ?? t('shell.team')}</span>
+            {persona && <span className="appbar-sub">{persona}</span>}
           </span>
-          <span className="topbar-spacer" />
-          <span className="demo-chip">{t('shell.demoShort')}</span>
         </header>
         <main id="main" tabIndex={-1}>
           {children}
@@ -332,34 +388,49 @@ export function AppShell({ module, persona, children, stage = false, right }: { 
       </a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to={stage ? '/demo' : '#'} className="brand" onClick={stage ? undefined : (e) => e.preventDefault()} tabIndex={stage ? 0 : -1}>
+          <Link to="/" className="brand">
             <BrandMark />
             <span style={{ minWidth: 0 }}>
               <span className="brand-name">
-                Paisa Wapas{module ? <span className="muted brand-module"> · {module}</span> : null}
+                Paisa Wapas{module ? <span className="brand-module"> · {module}</span> : null}
               </span>
-              <span className="brand-sub">{persona ?? t('shell.team')}</span>
+              {persona && <span className="brand-sub">{persona}</span>}
             </span>
           </Link>
+          <TestModeBadge />
           <span className="topbar-spacer" />
           {right}
-          <span className="demo-chip">
-            <Icon name="info" size={14} />
-            <span>{stage ? t('shell.liveDemo') : t('shell.demoChip')}</span>
-          </span>
           <LangSwitch />
         </div>
       </header>
       <main id="main" tabIndex={-1}>
         {children}
       </main>
-      {stage && (
-        <footer className="footer">
-          <span>{t('shell.footer')}</span>
-          <span>{t('shell.footerSynthetic')}</span>
-        </footer>
-      )}
+      {stage && <SiteFooter />}
     </>
+  );
+}
+
+export function SiteFooter() {
+  const { t } = useI18n();
+  return (
+    <footer className="footer">
+      <div className="footer-inner">
+        <div className="footer-brand">
+          <BrandMark size={28} />
+          <p>
+            <strong>Paisa Wapas</strong>
+            <span>{t('shell.footer')}</span>
+          </p>
+        </div>
+        <p className="footer-honest">{t('shell.footerSynthetic')}</p>
+        <nav className="footer-links" aria-label={t('landing.footerNav')}>
+          <Link to="/">{t('landing.home')}</Link>
+          <Link to="/demo/roadmap">{t('landing.roadmap')}</Link>
+          <Link to="/demo">{t('landing.presenter')}</Link>
+        </nav>
+      </div>
+    </footer>
   );
 }
 

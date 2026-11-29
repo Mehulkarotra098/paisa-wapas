@@ -746,7 +746,7 @@ export function JodDraftPage() {
     try {
       let out = c?.submission ? res.data! : await call('demo-submission', { draftVersion });
       const code = out.taxCase?.submission?.demoCode;
-      if (!code) throw new ApiError('SUBMISSION_REQUIRED', 409, 'Record the demo submission first.');
+      if (!code) throw new ApiError('SUBMISSION_REQUIRED', 409, 'Record the practice submission first.');
       out = await call('demo-verification', { demoCode: code });
     } catch (e) {
       setErr(e as ApiError);
