@@ -1,0 +1,217 @@
+WEBVTT
+
+00:00:02.500 --> 00:00:07.420
+On one street in Mumbai, money that already belongs to people gets stuck.
+
+00:00:07.470 --> 00:00:09.085
+A shop is owed udhaar.
+
+00:00:09.135 --> 00:00:12.314
+A delivery rider is waiting for yesterday's pay.
+
+00:00:12.364 --> 00:00:16.855
+And a tax refund sits across three statements nobody has matched.
+
+00:00:16.905 --> 00:00:20.003
+We're Team Akshar, and this is Paisa Wapas.
+
+00:00:20.453 --> 00:00:21.822
+This is not rare.
+
+00:00:21.872 --> 00:00:29.802
+In CEDA's analysis of 2022 survey data, 30.2% of households owed money to a local shop.
+
+00:00:29.852 --> 00:00:40.776
+NITI Aayog estimated 7.7 million gig workers in 2020–21, and projects 23.5 million by 2029–30.
+
+00:00:40.826 --> 00:00:47.981
+Each of these people already has a record: a khata, a payout schedule, a tax statement.
+
+00:00:48.031 --> 00:00:55.629
+What's missing is the next step: a clear amount, a yes from the person, and a receipt both sides trust.
+
+00:00:56.079 --> 00:01:01.212
+Everything you'll see now is the live app at paisa-wapas.vercel.app.
+
+00:01:01.262 --> 00:01:04.677
+It runs in test mode, so no real money moves.
+
+00:01:04.727 --> 00:01:09.470
+But every number is worked out on the server and saved in a real database.
+
+00:01:09.520 --> 00:01:14.516
+One tap opens a private workspace with a shop, a rider and a tax case.
+
+00:01:14.966 --> 00:01:18.247
+First, BakiPay, at Sharma General Store.
+
+00:01:18.297 --> 00:01:21.399
+Ramesh scans the shop's QR code with his phone.
+
+00:01:21.449 --> 00:01:28.339
+He sees today's bill, ₹300, and his old udhaar, ₹940, item by item.
+
+00:01:28.389 --> 00:01:31.945
+Atta, dal, tel. Nothing hidden.
+
+00:01:31.995 --> 00:01:37.655
+He always clears in full, so BakiPay suggests one payment of ₹1,240.
+
+00:01:37.705 --> 00:01:41.896
+He could still pay only today's bill. Nothing is forced.
+
+00:01:41.946 --> 00:01:45.866
+One tap. The test UPI takes two seconds,
+
+00:01:45.916 --> 00:01:49.901
+and the same receipt appears on his phone and at the shop counter.
+
+00:01:50.451 --> 00:01:54.179
+Soundbox: “Paytm par ₹1,240 prapt hue”
+
+00:01:54.229 --> 00:01:59.316
+The shop's soundbox says it out loud, in Hindi, English or Marathi.
+
+00:01:59.866 --> 00:02:04.010
+Soundbox: “Received ₹1,240 on Paytm”
+
+00:02:04.560 --> 00:02:08.282
+Soundbox: “Paytm वर ₹1,240 मिळाले”
+
+00:02:08.732 --> 00:02:10.185
+Now the harder case.
+
+00:02:10.235 --> 00:02:16.213
+Sunita owes ₹1,150, but she says she paid ₹500 in cash last Tuesday.
+
+00:02:16.263 --> 00:02:21.447
+She taps “I paid cash”, picks when she handed it over, and sends it.
+
+00:02:21.497 --> 00:02:27.459
+Her screen says “Cash reported · Awaiting merchant confirmation”, with a reference number.
+
+00:02:27.509 --> 00:02:29.547
+Her balance doesn't drop yet.
+
+00:02:29.597 --> 00:02:34.724
+Sharma gets the report right away, with the amount, the time, and who sent it.
+
+00:02:34.774 --> 00:02:40.357
+If he doesn't answer, he's reminded after 30 minutes, 2 hours, and then daily.
+
+00:02:40.407 --> 00:02:42.031
+He confirms the cash.
+
+00:02:42.081 --> 00:02:48.170
+Her old dues go from ₹1,150 to ₹650, and the receipt carries the same reference.
+
+00:02:48.220 --> 00:02:54.108
+She pays ₹500 more: ₹180 for today, ₹320 for old dues.
+
+00:02:54.158 --> 00:02:56.050
+₹330 is left.
+
+00:02:56.100 --> 00:03:02.750
+And Sharma's customer book shows all 32 customers, who owes what, and a statement he can share.
+
+00:03:03.200 --> 00:03:09.060
+AajKiKamai is for Imran, who did 36 deliveries yesterday on three platforms.
+
+00:03:09.110 --> 00:03:11.431
+It's 12:05 pm the next day.
+
+00:03:11.481 --> 00:03:18.051
+He sees ₹2,340 expected, ₹1,480 received, and ₹860 outstanding.
+
+00:03:18.101 --> 00:03:25.251
+Zomato is credited: the bank record matches the payout reference, the account and the amount.
+
+00:03:25.301 --> 00:03:31.248
+CG says sent. That's not the same as credited, so it waits for the bank.
+
+00:03:31.298 --> 00:03:38.148
+XYZ's window has passed, so the app suggests a status check. Late is not failed.
+
+00:03:38.198 --> 00:03:41.486
+Each platform's bank account is checked on its own.
+
+00:03:41.536 --> 00:03:46.379
+If one isn't confirmed, Imran is sent to that platform's payout settings.
+
+00:03:46.429 --> 00:03:52.822
+And a ₹600 loan credit in Bank B never counts, even though CG is also ₹600.
+
+00:03:52.872 --> 00:03:54.957
+Amount alone is never enough.
+
+00:03:55.407 --> 00:03:59.819
+If a platform supports it, he can take part of tomorrow's pay tonight.
+
+00:03:59.869 --> 00:04:02.398
+Imran takes ₹1,000 from Zomato.
+
+00:04:02.448 --> 00:04:06.752
+Nothing is deducted until he confirms, and then exactly once.
+
+00:04:06.802 --> 00:04:12.374
+Tomorrow's Zomato payout becomes ₹480, and ₹1,340 is still due tomorrow.
+
+00:04:12.424 --> 00:04:15.462
+It's his own money. Not a loan.
+
+00:04:15.912 --> 00:04:17.384
+Then filing season.
+
+00:04:17.434 --> 00:04:25.409
+JOD reads Imran's Swiggy, Zomato and Rapido statements, and checks them against AIS and Form 26AS.
+
+00:04:25.459 --> 00:04:27.928
+Every number shows where it came from.
+
+00:04:27.978 --> 00:04:33.435
+Rapido's AIS shows ₹12,000 more than its statement, so JOD asks him.
+
+00:04:33.485 --> 00:04:38.453
+Is it separate income, or already in the total? He decides.
+
+00:04:38.503 --> 00:04:41.952
+He confirms every flagged row and approves the draft.
+
+00:04:42.002 --> 00:04:47.921
+JOD prepares a review-ready return, with a refund estimate of ₹3,960.
+
+00:04:47.971 --> 00:04:53.670
+He files it himself on the official portal. Here, it's a practice submission.
+
+00:04:54.120 --> 00:04:55.735
+At the end comes Raksha.
+
+00:04:55.785 --> 00:05:03.610
+When the refund arrives, he can keep all of it, or turn ₹999 into a ₹10 lakh accident cover for his mother.
+
+00:05:03.660 --> 00:05:07.218
+₹2,961 still goes to his bank.
+
+00:05:07.268 --> 00:05:10.909
+This is a test cover, and the prices are hypotheses.
+
+00:05:11.359 --> 00:05:18.628
+Across all three: code works out every rupee, the AI only writes the words, and the person approves.
+
+00:05:18.678 --> 00:05:27.211
+It's live on Vercel with a Neon Postgres database, checked by 88 unit and API tests and 37 browser scenarios.
+
+00:05:27.261 --> 00:05:32.237
+On the live link, 10 identical payments sent at once still make 1 receipt.
+
+00:05:32.287 --> 00:05:38.655
+Every price here is a hypothesis to test, and every partner is proposed, not secured.
+
+00:05:39.105 --> 00:05:44.270
+We don't lend people money. We return the money that's already theirs.
+
+00:05:44.320 --> 00:05:52.607
+Try it at paisa-wapas.vercel.app. The code is open on GitHub, and this pitch deck lives in the app too.
+
+00:05:52.657 --> 00:05:54.677
+Thank you, from Team Akshar.

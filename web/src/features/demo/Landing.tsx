@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, get, post } from '../../lib/api';
 import { useFocusHeading } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
@@ -137,9 +137,14 @@ export function LandingPage() {
     <AppShell
       stage
       right={
-        <a href="#how" className="topbar-link">
-          {t('landing.ctaHow')}
-        </a>
+        <>
+          <Link to="/about" className="topbar-link">
+            Why Paisa Wapas
+          </Link>
+          <a href="#how" className="topbar-link">
+            {t('landing.ctaHow')}
+          </a>
+        </>
       }
     >
       <div className="landing">
@@ -220,6 +225,9 @@ export function LandingPage() {
               </li>
             ))}
           </ol>
+          <p className="how-more">
+            <Link to="/about">Why Paisa Wapas: the proof, the 6-minute video and how it was built</Link>
+          </p>
         </section>
       </div>
     </AppShell>
