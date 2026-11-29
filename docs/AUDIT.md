@@ -38,20 +38,20 @@ Every result below comes from a check that was actually run on this build. Where
 | Check | Result |
 |---|---|
 | Typecheck, lint | 0 errors (main checkout, after the merge) |
-| Unit + API (Vitest) | RESULTS_PENDING. Before the merge, main had 50/50 plus 13 new AI tests passing, and the Raksha branch had 53/53 including 3 Raksha API tests. |
-| Browser (Playwright, phone + desktop, 4 workers) | RESULTS_PENDING. Before round 3: 41 passed, 3 skipped by design. Raksha branch: 6/6 Raksha e2e + 16/16 JOD regression. |
-| Screenshot matrix | RESULTS_PENDING (round 2: 91 screens, 0 px overflow) |
-| Theme QA (each palette at 390 px and 1440 px, axe contrast) | RESULTS_PENDING (separate helper) |
+| Unit + API (Vitest) | **66 / 66 passed** (6 files) on the merged build, incl. 10 AI-adapter unit tests, 3 AI endpoint tests and 3 Raksha API tests |
+| Browser (Playwright, phone + desktop, 4 workers) | **47 passed, 3 skipped by design, 0 failed** (final run). One earlier run had AK-06 (declined release, phone) fail once under 4 parallel workers; `--repeat-each 3` then passed 6/6 and the test now waits for the earnings heading and fails on any page error. Treated as a timing flake, not a product bug. |
+| Screenshot matrix | **91 screens, 0 px horizontal overflow** at 360, 390, 768, 1440×900, 1440×626 and 200% zoom (`docs/screens/matrix/`) |
+| Theme QA (each palette at 390 px and 1440 px, axe contrast) | **0 / 0 / 0 contrast violations** for A / B / C across 54 pages (9 screens × 2 sizes × 3 palettes, iframes included); screenshots in `docs/screens/palettes/`, report `contrast-report.json`. Fixed by eye: brand mark colour per palette, neutral demo chip (amber kept for holds), a green-tinted bezel colour removed. |
 
 **The master file's acceptance checks (§1, §13.3, §17.4, §18.1)**
 
 | Check | Status | Evidence / note |
 |---|---|---|
-| Theme switcher re-themes the whole prototype instantly, no reload | PENDING theme QA | The stage test clicks A, B and C and checks the page and phone frame keep working |
-| No green in any variant | PENDING theme QA | Tokens contain no green hex; to be confirmed by grep in theme QA |
-| Money is gold in all three variants | PENDING theme QA | `--gold` and `--gold-text` are not overridden by any palette |
-| Text contrast ≥ 4.5:1 in every variant, incl. button text and gold on navy | PENDING theme QA | Designed so: navy text on sky and orange, white on navy; gold on navy ≈ 5.6:1 |
-| All interactions still work in every variant | PENDING theme QA | |
+| Theme switcher re-themes the whole prototype instantly, no reload | **PASS** | The stage test clicks A, B and C and checks the page and phone frame keep working |
+| No green in any variant | **PASS** | Grep of app.css: no green hues left (the last near-black with a green cast was replaced) |
+| Money is gold in all three variants | **PASS** | `--gold` and `--gold-text` are not overridden by any palette |
+| Text contrast ≥ 4.5:1 in every variant, incl. button text and gold on navy | **PASS** (axe, 54 pages) | Designed so: navy text on sky and orange, white on navy; gold on navy ≈ 5.6:1 |
+| All interactions still work in every variant | **PASS** | Stage test switches A → B → C mid-flow; the receipt stays and the frames keep working |
 | Raksha card on the JOD success screen → confirm → covered (gold tick) | **PASS** | Raksha e2e 6/6 (phone and desktop, incl. keep-in-bank); API 3/3 |
 | Raksha exception: ₹5 lakh for ₹499 with upgrade queued | **PASS** | Same tests; upgrade shown as queued, never fired |
 | LLM canned fallback fires when slow, failing or offline; the demo still runs with no network | **PASS** (by tests) | Unit tests: disabled, timeout (100 ms cap), error, refusal, invented amount and injected text all fall back; API tests return the canned lines with the exact fixture amounts. A live-model run was not done here (no key used). |
@@ -65,6 +65,11 @@ Every result below comes from a check that was actually run on this build. Where
 All deliberate differences from the 14:44 master file are listed in the README section "Where this build differs from the master build file (29 Nov, 14:44)".
 
 ---
+
+**Extra checks run for round 3**
+
+- **Fresh checkout at default settings:** cloned the repo into a scratch folder, `npm ci` (lockfile consistent, 342 packages), `npm run build`, started with all defaults (2-second mock UPI, default DB). Health OK; `/stage` → Start the demo → Simulate scan → "Pay ₹1,240" → "₹1,240 received" in 2.5 s including the mock UPI; wallet bar "Collected today ₹1,240"; timer "Demo result — timed live · target 0:22"; 0 page errors.
+- **`PW_AI=live` with no key and no network:** the server starts (no crash), health reports live mode, and an AI line request returns the canned line in 0.1 s with reason `error`, logged on the console. Health and the console now say "Only external call: the AI model" when live mode is on. **A real model call was not made** (it would be billed); the live path is untested against the API until the team runs it with their key.
 
 ## Round 2 — UI prompt redesign (CLAUDE-UI-PROMPT.md)
 
@@ -85,8 +90,8 @@ All deliberate differences from the 14:44 master file are listed in the README s
 |---|---|
 | `npm run typecheck`, `npm run lint` | 0 errors |
 | `npm test` (unit + API) | **50 / 50 passed** (new: suggestion rules, JOD preview, mechanic payment incl. a parallel same-key replay) |
-| `npm run test:e2e` (rewritten for the new flows, incl. a stage test with frames, live wallet bar, axe and the Result card) | RESULTS_PENDING |
-| `npm run screens` | RESULTS_PENDING |
+| `npm run test:e2e` (rewritten for the new flows, incl. a stage test with frames, live wallet bar, axe and the Result card) | 41 passed, 3 skipped by design (superseded by round 3: 47 / 3) |
+| `npm run screens` | 91 screens, 0 px overflow |
 
 **The prompt's acceptance checks**
 
