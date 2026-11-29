@@ -39,7 +39,7 @@ describe('BakiPay cash reports', () => {
     const r = await report(c, run, { checkoutRef: refs.ramesh, amountPaise: 30000, idempotencyKey: k });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     const rep = r.body.report;
-    expect(rep).toMatchObject({ id: 'DEMO-CASH-001', status: 'PENDING', amountPaise: 30000, handoverSource: 'SERVER_TIME', submittedBy: { role: 'customer', name: 'Ramesh' } });
+    expect(rep).toMatchObject({ id: 'PW-CASH-001', status: 'PENDING', amountPaise: 30000, handoverSource: 'SERVER_TIME', submittedBy: { role: 'customer', name: 'Ramesh' } });
     expect(Math.abs(Date.parse(rep.handoverAt) - Date.parse(rep.submittedAt))).toBeLessThan(2000);
     expect(rep.handoverLabel).toMatch(IST);
     expect(rep.submittedLabel).toMatch(IST);
@@ -210,7 +210,7 @@ describe('BakiPay customer book', () => {
     expect(d.customer).toMatchObject({ name: 'Sunita', phone: '+91 XXXXX X0021', payerType: 'PARTS' });
     expect(d.balance).toMatchObject({ dueNowPaise: 133000, cashAwaitingPaise: 50000 });
     expect(d.lines.map((l: Any) => l.label)).toEqual(["Today's bill", 'Tel (cooking oil)', 'Dal', 'Atta']);
-    expect(d.cashReports[0].id).toBe('DEMO-CASH-001');
+    expect(d.cashReports[0].id).toBe('PW-CASH-001');
     expect(d.statement.text).toContain('Sharma General Store · statement for Sunita (+91 XXXXX X0021)');
     expect(d.statement.text).toContain('Due now: ₹1,330');
     expect(d.statement.text).toContain('Cash awaiting confirmation: ₹500');

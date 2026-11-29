@@ -56,7 +56,7 @@ test.describe('Accessibility and language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi-Latn');
     await expect(page.getByText('Ramesh ji, aap hamesha poora clear karte ho — ₹1,240 ek saath kar dein?')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pay ₹1,240' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ye galat hai' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Maine cash diya' })).toBeVisible();
     await expect(page.getByText('₹940', { exact: true }).first()).toBeVisible();
     await shot(page, info, 'hinglish-checkout');
     await page.goto(`/aajkikamai?run=${run('ak-normal')}`);

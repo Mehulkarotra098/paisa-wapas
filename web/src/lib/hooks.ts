@@ -33,50 +33,98 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: unknown[])
 }
 
 /**
- * Server-sent change events for a run; falls back to polling if the stream drops.
+ * Live change events for the runs this window shows, over ONE connection per window.
+ * Browsers allow about six HTTP/1.1 connections per site; a stream per component (stage + frames + tabs)
+ * used them all up and later requests queued for ever ("Checking the ledger…"). Every component now
+ * subscribes to a shared window-level stream (`/api/streams?runs=a,b`) that is reopened when the set changes.
  * On the public link the server has no long-lived streams (204), so pages poll: every 1.5 s while the tab
- * is visible (a phone payment shows up on the merchant screen quickly), paused while it is hidden, and
- * refreshed at once when the tab comes back.
+ * is visible, paused while it is hidden, and refreshed at once when the tab comes back.
  */
 const POLL_MS = 1500;
+type Listener = () => void;
+const listeners = new Map<string, Set<Listener>>();
+let source: EventSource | null = null;
+let openFor = '';
+let poll: ReturnType<typeof setInterval> | null = null;
+let polling = false;
+let reconcileTimer: ReturnType<typeof setTimeout> | null = null;
+let visibilityHooked = false;
+
+const fire = (runId?: string) => {
+  if (runId) listeners.get(runId)?.forEach((f) => f());
+  else listeners.forEach((set) => set.forEach((f) => f()));
+};
+const tick = () => {
+  if (document.visibilityState !== 'hidden') fire();
+};
+const startPoll = () => {
+  polling = true;
+  if (!poll) poll = setInterval(tick, POLL_MS);
+};
+const stopPoll = () => {
+  polling = false;
+  if (poll) {
+    clearInterval(poll);
+    poll = null;
+  }
+};
+function reconcile() {
+  reconcileTimer = null;
+  const ids = [...listeners.keys()].sort().join(',');
+  if (ids === openFor) return;
+  const reopening = openFor !== '' && ids !== '';
+  source?.close();
+  source = null;
+  stopPoll();
+  openFor = ids;
+  if (!ids) return;
+  if (!visibilityHooked) {
+    visibilityHooked = true;
+    document.addEventListener('visibilitychange', () => {
+      if (polling && document.visibilityState === 'visible') fire();
+    });
+  }
+  try {
+    const es = new EventSource(`/api/streams?runs=${encodeURIComponent(ids)}`);
+    source = es;
+    es.addEventListener('change', (e) => {
+      try {
+        fire((JSON.parse((e as MessageEvent).data) as { runId?: string }).runId);
+      } catch {
+        fire();
+      }
+    });
+    es.onerror = () => {
+      if (source === es) startPoll();
+    };
+    es.onopen = () => {
+      if (source !== es) return;
+      stopPoll();
+      if (reopening) fire(); // anything that changed while the stream was being swapped
+    };
+  } catch {
+    startPoll();
+  }
+}
+const schedule = () => {
+  if (!reconcileTimer) reconcileTimer = setTimeout(reconcile, 30);
+};
+
 export function useRunStream(runId: string | null | undefined, onChange: () => void) {
   const cb = useRef(onChange);
   cb.current = onChange;
   useEffect(() => {
     if (!runId) return;
-    let es: EventSource | null = null;
-    let poll: ReturnType<typeof setInterval> | null = null;
-    let polling = false;
-    const tick = () => {
-      if (document.visibilityState !== 'hidden') cb.current();
-    };
-    const startPoll = () => {
-      polling = true;
-      if (!poll) poll = setInterval(tick, POLL_MS);
-    };
-    const stopPoll = () => {
-      polling = false;
-      if (poll) {
-        clearInterval(poll);
-        poll = null;
-      }
-    };
-    const onVisible = () => {
-      if (polling && document.visibilityState === 'visible') cb.current();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    try {
-      es = new EventSource(`/api/runs/${runId}/stream`);
-      es.addEventListener('change', () => cb.current());
-      es.onerror = () => startPoll();
-      es.onopen = () => stopPoll();
-    } catch {
-      startPoll();
-    }
+    const f = () => cb.current();
+    let set = listeners.get(runId);
+    if (!set) listeners.set(runId, (set = new Set()));
+    set.add(f);
+    schedule();
     return () => {
-      es?.close();
-      stopPoll();
-      document.removeEventListener('visibilitychange', onVisible);
+      const s = listeners.get(runId);
+      s?.delete(f);
+      if (s && s.size === 0) listeners.delete(runId);
+      schedule();
     };
   }, [runId]);
 }

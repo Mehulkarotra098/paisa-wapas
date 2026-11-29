@@ -3,34 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { ApiError, get, newKey, post } from '../../lib/api';
 import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtTime, inr } from '../../components/ui';
+import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtTime, inr, isEmbedded } from '../../components/ui';
+import { Avatar, KpiTile, StatusChip, VerifiedTick } from '../../components/kit';
+import { Soundbox } from '../../components/Soundbox';
 import type { CashReport, MerchantView, Payment } from './types';
 import { CashCard, NoticeList, ShopDecision } from './cash';
 import { CustomerBook } from './CustomerBook';
 import { AILine } from '../../components/ailine';
-import { spokenINR } from '../../../../shared/money';
-
-function playChime() {
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ac = new Ctx();
-    const now = ac.currentTime;
-    [880, 1318.5].forEach((f, i) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.frequency.value = f;
-      o.type = 'sine';
-      g.gain.setValueAtTime(0.0001, now + i * 0.16);
-      g.gain.exponentialRampToValueAtTime(0.25, now + i * 0.16 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.16 + 0.5);
-      o.connect(g).connect(ac.destination);
-      o.start(now + i * 0.16);
-      o.stop(now + i * 0.16 + 0.55);
-    });
-  } catch {
-    /* audio unavailable: the visible announcement still shows */
-  }
-}
 
 export function MerchantPage() {
   const [sp] = useSearchParams();
@@ -40,9 +19,6 @@ export function MerchantPage() {
   const collected = useCountUp(res.data?.summary.collectedTodayPaise ?? 0);
   useRunStream(runId, res.reload);
   const headRef = useFocusHeading<HTMLHeadingElement>(runId);
-  const [sound, setSound] = useState(false);
-  const [announce, setAnnounce] = useState<string | null>(null);
-  const lastCount = useRef<number | null>(null);
   const [rejecting, setRejecting] = useState<{ kind: 'payment' | 'dispute' | 'decline'; id: string } | null>(null);
   const [cashAnnounce, setCashAnnounce] = useState<string | null>(null);
   const seenCash = useRef<Set<string> | null>(null);
@@ -52,38 +28,16 @@ export function MerchantPage() {
 
   useEffect(() => {
     if (!m) return;
-    const n = m.summary.receiptCount;
-    if (lastCount.current !== null && n > lastCount.current) {
-      const latest = m.receipts[0];
-      const msg = t('merchant.announce', { amount: inr(latest.amountPaise) });
-      setAnnounce(msg);
-      if (sound) {
-        playChime();
-        try {
-          const u = new SpeechSynthesisUtterance(`${spokenINR(latest.amountPaise)} received`);
-          u.lang = 'en-IN';
-          window.speechSynthesis?.speak(u);
-        } catch {
-          /* speech unavailable */
-        }
-      }
-    }
-    lastCount.current = n;
-  }, [m, sound, t]);
-
-  useEffect(() => {
-    if (!m) return;
     const ids = m.cashQueue.map((r) => r.id);
     if (seenCash.current) {
       const fresh = m.cashQueue.filter((r) => r.status === 'PENDING' && !seenCash.current!.has(r.id));
       const latest = fresh[fresh.length - 1];
       if (latest) {
         setCashAnnounce(t('cash.newReport', { name: latest.customerName, amount: inr(latest.amountPaise), time: latest.handoverLabel }));
-        if (sound) playChime();
       }
     }
     seenCash.current = new Set([...(seenCash.current ?? []), ...ids]);
-  }, [m, sound, t]);
+  }, [m, t]);
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);
@@ -126,9 +80,21 @@ export function MerchantPage() {
   return (
     <AppShell module="BakiPay" persona={t('merchant.persona')}>
       <div className="page stack">
-        <PageHeading ref={headRef} eyebrow={t('merchant.eyebrow')} sub={t('merchant.sub')}>
-          {m.merchant.name}
-        </PageHeading>
+        <header className="store-head">
+          <Avatar name={m.merchant.name} size={56} tone="navy" />
+          <div className="store-head-text">
+            <span className="eyebrow">{t('merchant.eyebrow')}</span>
+            <div className="store-head-name">
+              <PageHeading ref={headRef}>{m.merchant.name}</PageHeading>
+              <VerifiedTick label={t('kit.verified')} />
+            </div>
+            <p className="muted small">{t('merchant.sub')}</p>
+          </div>
+          <div className="store-head-sound">
+            {/* inside the stage frame the stage's own speaker talks, so this one only shows the caption */}
+            <Soundbox compact quiet={isEmbedded} ready={!!m} amountPaise={m.receipts[0]?.amountPaise ?? null} eventId={m.receipts[0]?.receiptId ?? null} />
+          </div>
+        </header>
 
         <div aria-live="polite" className="stack-sm">
           {cashAnnounce && (
@@ -136,51 +102,30 @@ export function MerchantPage() {
               <Icon name="info" size={20} /> {cashAnnounce}
             </p>
           )}
-          {announce && (
-            <Notice tone="ok" icon="speaker" title={t('merchant.soundboxLine', { text: announce })}>
-              <p className="small">{sound ? t('merchant.announceSound') : t('merchant.announceText')}</p>
-            </Notice>
-          )}
         </div>
 
         <section aria-labelledby="kpi-h" className="stack-sm">
           <h2 id="kpi-h" className="sr-only">
             {t('merchant.todayHeading')}
           </h2>
-          <div className="kpis">
-            <div className="kpi kpi-primary">
-              <span className="small muted">{t('merchant.collected')}</span>
-              <Money paise={collected} className="kpi-hero" />
-              <span className="small muted">{t('merchant.receiptsN', { n: m.summary.receiptCount })}</span>
-            </div>
-            <div className="kpi">
-              <span className="small muted">{t('merchant.oldRecovered')}</span>
-              <Money paise={m.summary.oldDuesRecoveredPaise} />
-            </div>
-            <div className="kpi">
-              <span className="small muted">{t('merchant.todayPaid')}</span>
-              <Money paise={m.summary.todaysPurchasesPaidPaise} />
-            </div>
-            <div className="kpi">
-              <span className="small muted">{t('cash.kpiAwaiting')}</span>
-              <Money paise={m.summary.cashAwaitingPaise} />
-              <span className="small muted">{t('cash.kpiAwaitingN', { n: m.summary.cashAwaitingCount })}</span>
-            </div>
-            <div className="kpi">
-              <span className="small muted">{t('cash.kpiConfirmed')}</span>
-              <Money paise={m.summary.cashConfirmedPaise} />
-            </div>
-            <div className="kpi">
-              <span className="small muted">{t('merchant.balance')}</span>
-              <Money paise={m.merchant.balancePaise} />
-              <span className="small muted">{t('baki.testShort')}</span>
-            </div>
+          <div className="kpi-grid">
+            <KpiTile
+              tone="primary"
+              label={t('merchant.collected')}
+              paise={collected}
+              split={[
+                { label: t('merchant.colToday'), paise: m.summary.todaysPurchasesPaidPaise },
+                { label: t('merchant.colOld'), paise: m.summary.oldDuesRecoveredPaise },
+              ]}
+              foot={t('merchant.receiptsN', { n: m.summary.receiptCount })}
+            />
+            <KpiTile tone="gold" label={t('merchant.oldRecovered')} paise={m.summary.oldDuesRecoveredPaise} />
+            <KpiTile label={t('merchant.todayPaid')} paise={m.summary.todaysPurchasesPaidPaise} />
+            <KpiTile label={t('cash.kpiAwaiting')} paise={m.summary.cashAwaitingPaise} foot={t('cash.kpiAwaitingN', { n: m.summary.cashAwaitingCount })} />
+            <KpiTile label={t('cash.kpiConfirmed')} paise={m.summary.cashConfirmedPaise} />
+            <KpiTile label={t('merchant.balance')} paise={m.merchant.balancePaise} foot={t('baki.testShort')} />
           </div>
           {(m.summary.cashConfirmedPaise > 0 || m.summary.cashAwaitingPaise > 0) && <p className="small muted">{t('cash.kpiNote')}</p>}
-          <label className="check small" style={{ marginTop: 4 }}>
-            <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
-            <span>{t('merchant.soundToggle')}</span>
-          </label>
         </section>
 
         <InlineError error={err} />
@@ -190,23 +135,24 @@ export function MerchantPage() {
             <section className="panel stack" aria-labelledby="queue-h">
               <div className="panel-title">
                 <h2 id="queue-h">{t('merchant.needsReview')}</h2>
-                <Badge tone={queueCount ? 'warn' : 'ok'}>{t('merchant.openN', { n: queueCount })}</Badge>
+                <StatusChip tone={queueCount ? 'warn' : 'ok'}>{t('merchant.openN', { n: queueCount })}</StatusChip>
               </div>
               {queueCount === 0 && <p className="muted">{t('merchant.nothingToReview')}</p>}
               {m.cashQueue.map((r) => (
                 <CashCard key={r.id} r={r} side="shop" headingLevel={3} title={r.submittedBy.role === 'cashier' ? t('cash.recordedTitle', { name: r.customerName }) : t('cash.queueTitle', { name: r.customerName })}>
                   {r.note && <p className="small muted">“{r.note}”</p>}
-                  <dl className="cash-meta">
-                    <dt>{t('cash.oldNow')}</dt>
-                    <dd>
-                      <Money paise={r.oldBeforePaise} />
-                    </dd>
-                    <dt>{t('cash.oldIfConfirmed')}</dt>
-                    <dd>
+                  <div className="cash-before-after">
+                    <div>
+                      <span>{t('cash.oldNow')}</span>
+                      <Money paise={r.oldBeforePaise} strong />
+                    </div>
+                    <Icon name="arrowRight" size={18} />
+                    <div className="is-after">
+                      <span>{t('cash.oldIfConfirmed')}</span>
                       <Money paise={r.oldBeforePaise - (r.allocations.find((a) => a.kind === 'OLD_DUES')?.amountPaise ?? 0)} strong />
-                    </dd>
-                  </dl>
-                  <p className="small muted">
+                    </div>
+                  </div>
+                  <p className="small muted cash-remind">
                     <Icon name="clock" size={14} />{' '}
                     {r.nextReminderLabel
                       ? r.remindersSent
@@ -219,13 +165,15 @@ export function MerchantPage() {
                 </CashCard>
               ))}
               {m.approvals.map((p) => (
-                <article key={p.id} className="panel panel-tight stack-sm" aria-label={t('merchant.approvalFrom', { name: p.customerName })}>
-                  <div className="spread">
+                <article key={p.id} className="cash-card approval-card stack-sm" aria-label={t('merchant.approvalFrom', { name: p.customerName })}>
+                  <div className="cash-card-head">
+                    <Avatar name={p.customerName} size={38} tone="soft" />
                     <h3>{t('merchant.approvalFrom', { name: p.customerName })}</h3>
-                    <Badge tone="info" icon="clock">
+                    <StatusChip tone="info" icon="clock">
                       {t('status.awaitingYou')}
-                    </Badge>
+                    </StatusChip>
                   </div>
+                  <Money paise={p.amountPaise} className="cash-amount" strong />
                   <p>{t('merchant.approvalBody', { amount: inr(p.amountPaise), threshold: inr(m.thresholdPaise) })}</p>
                   <AllocationList p={p} />
                   {p.expiresAt && <p className="small muted">{t('merchant.quoteExpires', { time: fmtTime(p.expiresAt) })}</p>}
@@ -252,50 +200,31 @@ export function MerchantPage() {
               {m.receipts.length === 0 ? (
                 <p className="muted">{t('merchant.noReceipts')}</p>
               ) : (
-                <table className="data stackable">
-                  <caption className="sr-only">{t('merchant.receipts')}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('merchant.colReceipt')}</th>
-                      <th scope="col">{t('merchant.colCustomer')}</th>
-                      <th scope="col" className="r">
-                        {t('merchant.colToday')}
-                      </th>
-                      <th scope="col" className="r">
-                        {t('merchant.colOld')}
-                      </th>
-                      <th scope="col" className="r">
-                        {t('merchant.colTotal')}
-                      </th>
-                      <th scope="col">{t('merchant.colStatus')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {m.receipts.map((p) => (
-                      <tr key={p.id}>
-                        <td className="cell-head receipt-id" data-label={t('merchant.colReceipt')}>
-                          {p.receiptId}
-                          <span className="hint" style={{ display: 'block' }}>
-                            {p.confirmedAt ? fmtTime(p.confirmedAt) : ''}
+                <ul className="rc-list" aria-label={t('merchant.receipts')}>
+                  {m.receipts.map((p) => {
+                    const today = p.allocations.find((a) => a.kind === 'CURRENT_BILL')?.amountPaise ?? 0;
+                    const old = p.allocations.find((a) => a.kind === 'OLD_DUES')?.amountPaise ?? 0;
+                    return (
+                      <li key={p.id} className="rc-row">
+                        <Avatar name={p.customerName} size={40} tone="soft" />
+                        <span className="rc-main">
+                          <span className="rc-name">{p.customerName}</span>
+                          <span className="rc-meta">
+                            <span className="receipt-id">{p.receiptId}</span>
+                            {p.confirmedAt ? ` · ${fmtTime(p.confirmedAt)}` : ''}
                           </span>
-                        </td>
-                        <td data-label={t('merchant.colCustomer')}>{p.customerName}</td>
-                        <td className="r" data-label={t('merchant.colToday')}>
-                          <Money paise={p.allocations.find((a) => a.kind === 'CURRENT_BILL')?.amountPaise ?? 0} />
-                        </td>
-                        <td className="r" data-label={t('merchant.colOld')}>
-                          <Money paise={p.allocations.find((a) => a.kind === 'OLD_DUES')?.amountPaise ?? 0} />
-                        </td>
-                        <td className="r" data-label={t('merchant.colTotal')}>
+                          <span className="rc-split">
+                            {t('merchant.colToday')} <Money paise={today} /> · {t('merchant.colOld')} <Money paise={old} />
+                          </span>
+                        </span>
+                        <span className="rc-end">
                           <Money paise={p.amountPaise} strong />
-                        </td>
-                        <td data-label={t('merchant.colStatus')}>
-                          <Badge tone="ok">{t('status.confirmed')}</Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <StatusChip tone="ok">{t('status.confirmed')}</StatusChip>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
               {m.otherPayments.length > 0 && (
                 <div className="stack-sm">

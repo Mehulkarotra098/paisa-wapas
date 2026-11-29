@@ -20,7 +20,7 @@ test.describe('BakiPay', () => {
     await shot(page, info, 'bk-checkout');
     await page.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(page.getByRole('heading', { name: '₹1,240 received' })).toBeFocused();
-    await expect(page.getByText('DEMO-BK-001')).toBeVisible();
+    await expect(page.getByText('PW-BK-001')).toBeVisible();
     const receipt = page.locator('.receipt');
     await expect(receipt).toContainText('Atta');
     await expect(receipt.locator('dl.kv').filter({ hasText: 'Baki now' })).toContainText('₹0');
@@ -31,9 +31,9 @@ test.describe('BakiPay', () => {
     const bakiRun = stage.scenes.find((s: { scene: string }) => s.scene === 'bakipay').run.id;
     const merchant = await context.newPage();
     await merchant.goto(`/bakipay/merchant?run=${bakiRun}`);
-    await expect(merchant.getByRole('table', { name: 'Latest receipts' })).toContainText('DEMO-BK-001');
-    await expect(merchant.getByRole('table', { name: 'Latest receipts' })).toContainText('₹1,240');
-    const pending = merchant.getByRole('table', { name: 'Customer book' });
+    await expect(merchant.getByRole('list', { name: 'Latest receipts' })).toContainText('PW-BK-001');
+    await expect(merchant.getByRole('list', { name: 'Latest receipts' })).toContainText('₹1,240');
+    const pending = merchant.getByRole('list', { name: 'Customer book' });
     await expect(pending).toContainText('Pays in full');
     await expect(pending).toContainText('Pays in parts');
     await expect(pending).toContainText('Stop credit');
@@ -83,7 +83,7 @@ test.describe('BakiPay', () => {
     const card = page.locator('.cash-card').first();
     await expect(card).toContainText('Cash reported · Awaiting merchant confirmation');
     await expect(card).toContainText('Awaiting merchant confirmation');
-    await expect(card).toContainText('DEMO-CASH-001');
+    await expect(card).toContainText('PW-CASH-001');
     await expect(card).toContainText('Tue, 24 Nov 2026, 6:40 pm IST');
     await expect(card).toContainText(/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d+ [A-Z][a-z]{2} \d{4}, .* IST · Sunita \(you\)/);
     const bal = page.locator('.cash-balance');
@@ -103,7 +103,7 @@ test.describe('BakiPay', () => {
     await expect(merchant.getByText('Nothing to review right now.')).toBeVisible();
 
     await expect(page.getByRole('heading', { name: '₹500 cash confirmed' })).toBeVisible();
-    await expect(page.locator('.cash-card').first()).toContainText('DEMO-CASH-001');
+    await expect(page.locator('.cash-card').first()).toContainText('PW-CASH-001');
     await expect(page.locator('s.money')).toHaveText('₹1,150');
     await seeMoney(page, '₹650');
     await expect(page.getByText('₹650 + ₹180 = ₹830, or ₹500 now?')).toBeVisible();
@@ -186,7 +186,7 @@ test.describe('BakiPay', () => {
     await shot(page, info, 'bk-checking');
     await page.reload();
     // after a refresh the customer sees the receipt (still processing) or the bill with "Last payment: ₹300 received"
-    await expect(page.getByRole('heading', { name: '₹300 received' }).or(page.getByText(/Last payment: ₹300 received · DEMO-BK-001/))).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: '₹300 received' }).or(page.getByText(/Last payment: ₹300 received · PW-BK-001/))).toBeVisible({ timeout: 15000 });
     const m = await api(context, 'GET', `/runs/${run('bakipay')}/bakipay/merchant`);
     expect(m.summary.receiptCount).toBe(1);
   });

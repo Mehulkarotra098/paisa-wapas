@@ -403,7 +403,7 @@ Example confirmation request and result shape, for the normal demo case:
 ~~~json
 {
   "status": "CONFIRMED",
-  "receiptId": "DEMO-BK-001",
+  "receiptId": "PW-BK-001",
   "amountPaise": 124000,
   "allocations": [
     { "kind": "CURRENT_BILL", "amountPaise": 30000 },
@@ -457,7 +457,7 @@ Schema example for explanations, enforced as open fields or enums only as needed
   "intent": "explain_tax_credit_mismatch",
   "status": "needs_review",
   "reasonCode": "TAX_CREDIT_NOT_MATCHED",
-  "evidenceIds": ["demo-zomato-payout-row-1", "demo-26as-zomato-slot"],
+  "evidenceIds": ["src-zomato-payout-row-1", "src-26as-zomato-slot"],
   "explanation": "The payout statement contains a withholding item without a matching entry in the tax record.",
   "nextStep": "Ask the platform to check the withholding record."
 }

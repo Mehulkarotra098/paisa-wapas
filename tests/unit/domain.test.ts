@@ -125,7 +125,7 @@ describe('BakiPay fixture arithmetic', () => {
       ['S-OLD-2', rs(50)],
     ]);
     const r: CashReport = {
-      id: 'DEMO-CASH-001', customerId: 'sunita', amountPaise: rs(500), allocations: cash.allocations, items: cash.items,
+      id: 'PW-CASH-001', customerId: 'sunita', amountPaise: rs(500), allocations: cash.allocations, items: cash.items,
       handoverAt, handoverSource: 'ENTERED', submittedAt: '2026-11-29T10:00:00.000Z',
       submittedBy: { role: 'customer', persona: 'customer:sunita', name: 'Sunita' }, note: '', status: 'PENDING', decisions: [], reminders: [],
       currentBeforePaise: rs(180), oldBeforePaise: rs(1150),

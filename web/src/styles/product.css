@@ -2114,3 +2114,391 @@ ol.stepper li[data-state='current'] {
     padding: 0 9px;
   }
 }
+
+/* ============ BakiPay customer: payment sheet ============ */
+.bill-sheet {
+  gap: 16px;
+}
+.bill-sheet .cash-balance {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.pay-awaiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.bill-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+}
+.bill-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bill-line-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+.bill-line .money {
+  font-size: 1.12rem;
+  color: var(--navy-900);
+}
+.bill-line-amt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.bill-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.bill-dot-today {
+  background: var(--navy-700);
+}
+.bill-dot-old {
+  background: var(--gold);
+}
+.bill-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--navy-tint);
+}
+.bill-bar-today {
+  background: var(--navy-700);
+}
+.bill-bar-old {
+  background: var(--gold);
+}
+.bill-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bill-items-btn {
+  appearance: none;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  color: var(--navy-700);
+  font: inherit;
+  font-weight: 650;
+  font-size: 0.9rem;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.bill-items-btn:hover {
+  background: var(--navy-tint);
+}
+.bill-items-btn[aria-expanded='true'] {
+  background: var(--navy-900);
+  color: #fff;
+  border-color: var(--navy-900);
+}
+.opt-row {
+  gap: 8px;
+}
+.opt-row .btn-quiet {
+  text-decoration: none;
+  border: 1px solid var(--hairline);
+  background: #fff;
+  border-radius: 999px;
+  min-height: 40px;
+  padding: 0 14px;
+}
+.opt-row .btn-quiet:hover {
+  background: var(--navy-tint);
+}
+.proof-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--gold-tint);
+  border: 1px solid var(--gold-line);
+  color: var(--gold-text);
+  font-weight: 650;
+  font-size: 0.92rem;
+}
+.gate-sheet {
+  gap: 16px;
+}
+.scan-sheet {
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xl);
+  box-shadow: var(--e2);
+  padding: 16px 16px 10px;
+}
+.soundbox-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--navy-900);
+  color: #fff;
+  font-weight: 650;
+  font-size: 0.92rem;
+}
+.soundbox-line-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 10%);
+  color: var(--gold-bright);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ============ BakiPay merchant ============ */
+.store-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: center;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xl);
+  box-shadow: var(--e1);
+}
+.store-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.store-head-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.store-head-name .page-head {
+  margin: 0;
+}
+.store-head-name h1 {
+  font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+.store-head-name .verified svg {
+  width: 20px;
+  height: 20px;
+}
+.store-head-sound {
+  grid-column: 1 / -1;
+}
+@media (min-width: 900px) {
+  .store-head {
+    grid-template-columns: auto minmax(0, 1fr) minmax(300px, 380px);
+  }
+  .store-head-sound {
+    grid-column: auto;
+  }
+}
+.kpi-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.kpi-grid .kpi-tile-primary {
+  grid-column: 1 / -1;
+}
+@media (min-width: 760px) {
+  .kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .kpi-grid .kpi-tile-primary {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+}
+.kpi-grid .kpi-tile {
+  padding: 14px 16px;
+}
+.kpi-grid .kpi-tile-value,
+.kpi-grid .kpi-tile-value .money {
+  font-size: 1.45rem;
+}
+.kpi-grid .kpi-tile-primary .kpi-tile-value,
+.kpi-grid .kpi-tile-primary .kpi-tile-value .money {
+  font-size: clamp(2.1rem, 1.6rem + 2vw, 3rem);
+}
+.cash-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--navy-900);
+  color: #fff;
+  font-weight: 650;
+}
+.cash-new svg {
+  color: var(--gold-bright);
+  flex-shrink: 0;
+}
+
+/* receipts */
+.rc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.rc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #fff;
+}
+.rc-row + .rc-row {
+  border-top: 1px solid var(--hairline);
+}
+.rc-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.rc-name {
+  font-weight: 700;
+  color: var(--navy-900);
+}
+.rc-meta,
+.rc-split {
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.rc-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.rc-end > .money {
+  font-size: 1.1rem;
+  color: var(--navy-900);
+}
+
+/* customer book */
+.book-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: #fff;
+}
+.book-row + .book-row {
+  border-top: 1px solid var(--hairline);
+}
+.book-row-btn {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-height: 64px;
+}
+.book-row-btn:hover {
+  background: var(--paper);
+}
+.book-row-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.book-row-btn > svg {
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.book-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.book-row-name {
+  font-weight: 700;
+  color: var(--navy-900);
+}
+.book-row-sub {
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.book-row-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.book-row-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+.book-row-end > .money {
+  font-size: 1.08rem;
+  color: var(--navy-900);
+}
+.book-row-today {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+.book-paid {
+  font-size: 0.85rem;
+  font-weight: 650;
+  color: var(--gold-text);
+}
+.sheet-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 420px) {
+  .book-row-btn,
+  .rc-row {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+}

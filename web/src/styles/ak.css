@@ -410,3 +410,170 @@
 .ak .ak-bank-list li.is-not .ak-bank-top {
   color: var(--text-2);
 }
+
+/* premium layer (UI stage 2): navy summary, platform avatars, one chip language */
+.ak .ak-summary {
+  background: var(--navy-900, var(--navy));
+  color: #fff;
+  border: 0;
+  border-radius: var(--r-xl, 26px);
+  box-shadow: var(--e3, var(--shadow));
+}
+.ak .ak-sum-cell dt {
+  color: #c9d2e3;
+}
+.ak .ak-sum-cell + .ak-sum-cell {
+  border-left-color: rgb(255 255 255 / 14%);
+}
+.ak .ak-sum-amount,
+.ak .ak-sum-out .ak-sum-amount {
+  color: #fff;
+  font-weight: 800;
+}
+.ak .ak-sum-in .ak-sum-amount {
+  color: var(--gold-bright, var(--gold));
+}
+.ak .ak-sum-was {
+  color: #b9c4d8;
+}
+.ak .ak-progress {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 14%);
+}
+.ak .ak-progress-in {
+  background: var(--gold-bright, var(--gold));
+}
+.ak .ak-progress-sent {
+  background: #8fa6cc;
+}
+.ak .ak-dest-lines li {
+  color: #fff;
+}
+.ak .ak-dest-lines li svg {
+  color: var(--gold-bright, var(--gold));
+}
+.ak .ak-dest-warn,
+.ak .ak-dest-warn svg {
+  color: #ffd98a !important;
+}
+.ak .ak-attn {
+  border-top-color: rgb(255 255 255 / 14%);
+  color: #dfe5f0;
+}
+.ak .ak-attn.has-attn {
+  color: #ffd98a;
+}
+.ak .ak-summary :focus-visible {
+  outline-color: var(--gold-bright, var(--gold));
+}
+.ak .ak-group-h {
+  color: var(--navy-900, var(--navy));
+}
+.ak .ak-rows {
+  border-color: var(--hairline, var(--divider));
+  border-radius: var(--r-lg, 18px);
+  box-shadow: var(--e1, var(--shadow));
+}
+.ak .ak-row + .ak-row {
+  border-top-color: var(--hairline, var(--divider));
+}
+.ak .ak-row.is-attn {
+  box-shadow: inset 4px 0 0 var(--gold, var(--warn-line));
+}
+.ak .ak-row-top {
+  grid-template-columns: auto minmax(0, 1fr) auto 20px;
+}
+.ak .ak-row-name strong {
+  color: var(--navy-900, var(--navy));
+}
+.ak .ak-row-amt {
+  font-size: 1.2rem;
+  color: var(--navy-900, var(--navy));
+}
+.ak .ak-row-btn .ak-chip {
+  margin-left: 52px;
+}
+@media (max-width: 380px) {
+  .ak .ak-row-btn .ak-chip {
+    margin-left: 0;
+  }
+}
+.ak .ak-chip {
+  border-radius: 999px;
+  border: 0;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 4px 11px 4px 8px;
+}
+.ak .ak-chip-credited {
+  color: var(--gold-text);
+  background: var(--gold-tint);
+}
+.ak .ak-chip-sent {
+  color: var(--navy-700, var(--navy));
+  background: var(--navy-tint, var(--info-bg));
+}
+.ak .ak-chip-expected {
+  color: #4f5869;
+  background: #efece4;
+}
+.ak .ak-chip-overdue,
+.ak .ak-chip-unconfirmed {
+  box-shadow: inset 0 0 0 1px var(--warn-line);
+}
+.ak .ak-next {
+  background: var(--paper, var(--evidence));
+  border: 1px solid var(--hairline, var(--divider));
+}
+.ak .ak-tonight {
+  position: relative;
+  border: 1px solid var(--gold-line, var(--divider));
+  box-shadow:
+    inset 0 4px 0 var(--gold),
+    var(--e2, var(--shadow));
+  border-radius: var(--r-xl, 26px);
+  background: var(--gold-tint);
+}
+.ak .ak-tonight-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--navy-900, var(--navy));
+  color: var(--gold-bright, var(--gold));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ak .ak-optional {
+  color: var(--gold-text);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.ak .ak-tonight .chip-btn[aria-pressed='true'] {
+  background: var(--navy-900, var(--navy));
+  color: #fff;
+  border-color: var(--navy-900, var(--navy));
+}
+.ak .ak-bank-list,
+.ak .ak-hist-list {
+  border-color: var(--hairline, var(--divider));
+  border-radius: var(--r-lg, 18px);
+  box-shadow: var(--e1, var(--shadow));
+}
+.ak .ak-bank-list li.is-counted {
+  box-shadow: inset 4px 0 0 var(--gold);
+}
+.ak .ak-bank-list li.is-not {
+  background: var(--paper, var(--evidence));
+}
+.ak .ak-bank-top .money,
+.ak .ak-hist-top .money {
+  color: var(--navy-900, var(--navy));
+}
+.ak .ak-trips-wrap {
+  border-color: var(--hairline, var(--divider));
+}

@@ -126,7 +126,7 @@ export interface JodState {
 }
 
 const PAYER_NAME: Record<Payer, string> = { swiggy: 'Swiggy', zomato: 'Zomato', rapido: 'Rapido' };
-const PAYER_REF: Record<Payer, string> = { swiggy: 'DEMO-TAN-SWG-0001', zomato: 'DEMO-TAN-ZMT-0002', rapido: 'DEMO-TAN-RPD-0003' };
+const PAYER_REF: Record<Payer, string> = { swiggy: 'PW-TAN-SWG-0001', zomato: 'PW-TAN-ZMT-0002', rapido: 'PW-TAN-RPD-0003' };
 export function payerName(p: Payer) {
   return PAYER_NAME[p];
 }
@@ -143,7 +143,7 @@ export const RAPIDO_INCENTIVE_PAISE = rs(12000);
 function statementDoc(p: Payer): SourceDoc {
   const s = STATEMENTS[p];
   return {
-    id: `demo-${p}-statement`,
+    id: `src-${p}-statement`,
     key: p,
     kind: 'PLATFORM_STATEMENT',
     title: `${PAYER_NAME[p]} annual payout statement (synthetic)`,
@@ -151,8 +151,8 @@ function statementDoc(p: Payer): SourceDoc {
     period: 'FY 2025–26',
     tdsNote: TDS_NOTE[p],
     rows: [
-      { id: `demo-${p}-stmt-gross`, payer: p, payerRef: PAYER_REF[p], field: 'GROSS', amountPaise: rs(s.gross), location: 'Statement · row 1', excerpt: `Gross payouts Apr 2025 – Mar 2026: ₹${s.gross.toLocaleString('en-IN')}` },
-      { id: `demo-${p}-stmt-tds`, payer: p, payerRef: PAYER_REF[p], field: 'TDS', amountPaise: rs(s.tds), location: 'Statement · row 4', excerpt: `Tax deducted at source: ₹${s.tds.toLocaleString('en-IN')}` },
+      { id: `src-${p}-stmt-gross`, payer: p, payerRef: PAYER_REF[p], field: 'GROSS', amountPaise: rs(s.gross), location: 'Statement · row 1', excerpt: `Gross payouts Apr 2025 – Mar 2026: ₹${s.gross.toLocaleString('en-IN')}` },
+      { id: `src-${p}-stmt-tds`, payer: p, payerRef: PAYER_REF[p], field: 'TDS', amountPaise: rs(s.tds), location: 'Statement · row 4', excerpt: `Tax deducted at source: ₹${s.tds.toLocaleString('en-IN')}` },
     ],
   };
 }
@@ -160,14 +160,14 @@ function statementDoc(p: Payer): SourceDoc {
 export function seedJod(scenario: 'normal' | 'mismatch'): JodState {
   const payers: Payer[] = ['swiggy', 'zomato', 'rapido'];
   const ais: SourceDoc = {
-    id: 'demo-ais',
+    id: 'src-ais',
     key: 'ais',
     kind: 'AIS',
     title: 'Annual Information Statement (synthetic sample)',
     version: 1,
     period: 'FY 2025–26 · AY 2026–27',
     rows: payers.map((p) => ({
-      id: `demo-ais-${p}-receipts`,
+      id: `src-ais-${p}-receipts`,
       payer: p,
       payerRef: PAYER_REF[p],
       field: 'GROSS' as const,
@@ -180,7 +180,7 @@ export function seedJod(scenario: 'normal' | 'mismatch'): JodState {
     })),
   };
   const credit26as: SourceDoc = {
-    id: 'demo-26as',
+    id: 'src-26as',
     key: '26as',
     kind: 'FORM_26AS',
     title: 'Form 26AS tax credit statement (synthetic sample)',
@@ -189,7 +189,7 @@ export function seedJod(scenario: 'normal' | 'mismatch'): JodState {
     rows: payers
       .filter((p) => !(scenario === 'mismatch' && p === 'zomato'))
       .map((p) => ({
-        id: `demo-26as-${p}-tds`,
+        id: `src-26as-${p}-tds`,
         payer: p,
         payerRef: PAYER_REF[p],
         field: 'TDS' as const,

@@ -4,6 +4,7 @@ import { toISTLocal } from '../../../../shared/time';
 import { ApiError, newKey, post } from '../../lib/api';
 import { useI18n } from '../../lib/i18n';
 import { Icon, InlineError, Money, fmtDate, inr, type IconName } from '../../components/ui';
+import { Avatar } from '../../components/kit';
 import type { Key } from '../../locales/en';
 import type { CashPreview, CashReport, CashStatus, ShopNotice } from './types';
 import '../../styles/cash.css';
@@ -80,6 +81,7 @@ export function CashCard({ r, side, viewer, title, children, headingLevel = 2 }:
   return (
     <article className="cash-card" data-status={r.status} aria-label={typeof title === 'string' ? title : undefined}>
       <div className="cash-card-head">
+        <Avatar name={r.customerName} size={38} tone={r.status === 'CONFIRMED' ? 'gold' : 'soft'} />
         <H>{title}</H>
         <CashChip status={r.status} side={side} />
       </div>

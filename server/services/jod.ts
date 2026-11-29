@@ -44,14 +44,14 @@ function caseView(doc: JodState) {
     if (row.reasonCodes.includes('AIS_HIGHER_POSSIBLE_INCENTIVE')) {
       out.push(
         explain('JOD_INCENTIVE_CANDIDATE', { payer: payerName(row.payer), statement: row.statementGrossPaise, ais: row.aisGrossPaise ?? 0, diff: (row.aisGrossPaise ?? 0) - row.statementGrossPaise }, [
-          `demo-${row.payer}-stmt-gross`,
-          `demo-ais-${row.payer}-receipts`,
+          `src-${row.payer}-stmt-gross`,
+          `src-ais-${row.payer}-receipts`,
         ]),
       );
     }
     if (row.reasonCodes.includes('TAX_CREDIT_NOT_MATCHED')) {
       out.push(
-        explain('TAX_CREDIT_NOT_MATCHED', { payer: payerName(row.payer), amount: row.statementTdsPaise }, [`demo-${row.payer}-stmt-tds`, 'demo-26as']),
+        explain('TAX_CREDIT_NOT_MATCHED', { payer: payerName(row.payer), amount: row.statementTdsPaise }, [`src-${row.payer}-stmt-tds`, 'src-26as']),
       );
     }
     return out;
@@ -278,9 +278,9 @@ export async function injectZomatoUpdate(ctx: Ctx, runId: string) {
     if (f26.rows.some((r) => r.payer === 'zomato')) throw new AppError('ALREADY_UPDATED', 409, 'The corrected record is already in.');
     f26.version += 1;
     f26.rows.push({
-      id: 'demo-26as-zomato-tds',
+      id: 'src-26as-zomato-tds',
       payer: 'zomato',
-      payerRef: 'DEMO-TAN-ZMT-0002',
+      payerRef: 'PW-TAN-ZMT-0002',
       field: 'TDS',
       amountPaise: 240000,
       location: '26AS · Part I · Zomato',

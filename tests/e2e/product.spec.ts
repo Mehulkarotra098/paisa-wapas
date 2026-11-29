@@ -85,17 +85,17 @@ test.describe('Live QR', () => {
     const p = await phone.newPage();
     const phoneErrors = watchErrors(p);
     await p.goto(url!);
-    await p.getByRole('button', { name: /Continue as Ramesh/ }).click();
+    await p.getByRole('button', { name: /continue as Ramesh/i }).click();
     await p.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(p.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
     await expect(p.locator('.receipt')).toContainText('Test transaction · no real money moved');
-    // known module defect (BakiPay checkout, stage 2): it opens the live-update stream before the persona is chosen → one 403
-    expect(phoneErrors.filter((e) => !e.includes('/stream'))).toEqual([]);
+    // the checkout opens its live updates only after the customer is confirmed: no 403 on a fresh scan
+    expect(phoneErrors).toEqual([]);
     await phone.close();
 
     // the laptop's shop counter frame catches up on its own
     const shop = page.frameLocator('iframe[title="Shop counter"]');
-    await expect(shop.locator('.kpi-primary')).toContainText('₹1,240', { timeout: 15_000 });
+    await expect(shop.locator('.kpi-tile-primary')).toContainText('₹1,240', { timeout: 15_000 });
     await shot(page, info, 'stage-after-phone-pay');
   });
 

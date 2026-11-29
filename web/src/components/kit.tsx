@@ -153,7 +153,7 @@ export function KpiTile({
   split?: { label: ReactNode; paise: number }[];
 }) {
   return (
-    <div className={`kpi-tile kpi-tile-${tone}`}>
+    <div className={`kpi-tile kpi kpi-tile-${tone}`}>
       <span className="kpi-tile-label">{label}</span>
       <span className="kpi-tile-value">{paise !== undefined ? <Money paise={paise} strong /> : value}</span>
       {trend && trend.length > 1 && <Spark values={trend} kind={trendKind} />}

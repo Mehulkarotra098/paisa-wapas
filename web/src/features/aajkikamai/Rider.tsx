@@ -6,6 +6,7 @@ import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../li
 import { useI18n } from '../../lib/i18n';
 import { AppShell, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type IconName } from '../../components/ui';
 import { Receipt } from '../../components/receipt';
+import { Avatar } from '../../components/kit';
 import { AILine } from '../../components/ailine';
 import type { Key } from '../../locales/en';
 import '../../styles/ak.css';
@@ -376,6 +377,12 @@ export function RiderPage() {
           </>
         )}
       </dl>
+      {!tonight && S.expectedPaise > 0 && (
+        <div className="ak-progress" aria-hidden="true">
+          <span className="ak-progress-in" style={{ width: `${(S.confirmedPaise / S.expectedPaise) * 100}%` }} />
+          <span className="ak-progress-sent" style={{ width: `${(S.sentAwaitingPaise / S.expectedPaise) * 100}%` }} />
+        </div>
+      )}
       <ul className="ak-dest-lines">
         {verifiedGroups.map((g) => (
           <li key={g.key}>
@@ -502,6 +509,7 @@ export function RiderPage() {
       <li key={row.id} className={`ak-row ${row.attention ? 'is-attn' : ''} ${isOpen ? 'is-open' : ''}`}>
         <button type="button" className="ak-row-btn" aria-expanded={isOpen} aria-controls={`akd-${row.id}`} onClick={() => toggle(row)}>
           <span className="ak-row-top">
+            <Avatar name={row.platformName} size={40} tone={row.display === 'CREDITED' ? 'gold' : row.attention ? 'navy' : 'soft'} />
             <span className="ak-row-name">
               <strong>{row.platformName}</strong>
               <span className="ak-row-sub">{t('ak.rowDeliveries', { n: row.deliveries })}</span>
@@ -549,6 +557,9 @@ export function RiderPage() {
   const offer = v.earlyRelease;
   const tonightCard = offer && (
     <section className="ak-tonight" aria-labelledby="ak-tonight-h">
+      <span className="ak-tonight-icon" aria-hidden="true">
+        <Icon name="clock" size={20} />
+      </span>
       <span className="ak-optional">{t('ak.tonightOptional')}</span>
       <h2 id="ak-tonight-h" className="ak-h2">
         {t('ak.tonightTitle')}
@@ -588,14 +599,14 @@ export function RiderPage() {
         {[100000, offer.maxPaise]
           .filter((x, i, a) => x <= offer.maxPaise && a.indexOf(x) === i)
           .map((x) => (
-            <button key={x} type="button" className="chip-btn" onClick={() => setAmount(String(x / 100))}>
+            <button key={x} type="button" className="chip-btn" aria-pressed={amount === String(x / 100)} onClick={() => setAmount(String(x / 100))}>
               {inr(x)}
             </button>
           ))}
       </div>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary btn-lg"
         onClick={() => reviewRelease(amount ? parseWholeRupees(amount) : null)}
         disabled={busy !== null}
         aria-busy={busy === 'quote'}

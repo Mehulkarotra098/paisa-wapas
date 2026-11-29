@@ -43,7 +43,7 @@ describe('BakiPay API', () => {
     expect(conf.status).toBe(201);
     expect(conf.body.payment.status).toBe('CONFIRMED');
     const receiptId = conf.body.payment.receiptId;
-    expect(receiptId).toBe('DEMO-BK-001');
+    expect(receiptId).toBe('PW-BK-001');
     const after = await c.get<Any>(`/checkouts/${refs.ramesh}`);
     expect(after.body.ledger.openOldPaise).toBe(0);
     const m = await c.get<Any>(`/runs/${bakiRun}/bakipay/merchant`);
@@ -156,7 +156,7 @@ describe('BakiPay API', () => {
     expect(a.body.payment.id).toBe(b.body.payment.id);
     const r3 = await c.post<Any>(`/runs/${bakiRun}/bakipay/payments/confirm`, body);
     expect(r3.status).toBe(200);
-    expect(r3.body.payment.receiptId).toBe('DEMO-BK-001');
+    expect(r3.body.payment.receiptId).toBe('PW-BK-001');
     const conflict = await c.post<Any>(`/runs/${bakiRun}/bakipay/payments/confirm`, { ...body, quoteVersion: body.quoteVersion + 5 });
     expect(conflict.status).toBe(409);
     expect(conflict.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');

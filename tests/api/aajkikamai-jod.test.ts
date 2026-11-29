@@ -158,7 +158,7 @@ describe('AajKiKamai API (next-morning payout tracking)', () => {
     expect(v.body.payouts.map((x: Any) => x.expectedPaise)).toEqual([48000, 60000, 26000]);
     expect(v.body.summary).toMatchObject({ expectedPaise: 134000, earlyReleasedPaise: 100000 });
     expect(v.body.releases).toHaveLength(1);
-    expect(v.body.releases[0]).toMatchObject({ receiptId: 'DEMO-AK-001', platformTomorrowAfterPaise: 48000, totalTomorrowAfterPaise: 134000 });
+    expect(v.body.releases[0]).toMatchObject({ receiptId: 'PW-AK-001', platformTomorrowAfterPaise: 48000, totalTomorrowAfterPaise: 134000 });
     expect(v.body.earlyRelease).toBeNull();
     const second = await p.c.post<Any>(`/runs/${run}/aajkikamai/quotes`, { platform: 'zomato', amountPaise: 10000 });
     expect(second.body.error.code).toBe('EARLY_RELEASE_UNAVAILABLE');

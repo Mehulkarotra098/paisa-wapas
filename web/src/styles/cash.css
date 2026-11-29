@@ -287,3 +287,106 @@
   font-size: 0.8125rem;
   white-space: pre;
 }
+
+/* premium layer (UI stage 2): one card language for cash reports and approvals */
+.cash-card {
+  border: 1px solid var(--hairline, var(--divider));
+  border-radius: var(--r-xl, 26px);
+  box-shadow: var(--e2, var(--shadow));
+  padding: 18px 18px 18px 22px;
+  position: relative;
+  overflow: hidden;
+}
+.cash-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--warn-line);
+}
+.cash-card[data-status='DISPUTED']::before {
+  background: var(--bad-line);
+}
+.cash-card[data-status='CONFIRMED']::before {
+  background: var(--gold);
+}
+.cash-card[data-status='DECLINED']::before {
+  background: var(--input-border);
+}
+.approval-card::before {
+  background: var(--navy-700, var(--navy));
+}
+.cash-card-head {
+  align-items: center;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+.cash-card-head h2,
+.cash-card-head h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
+  color: var(--navy-900, var(--navy));
+}
+@media (max-width: 520px) {
+  .cash-card-head {
+    flex-wrap: wrap;
+  }
+}
+.cash-amount {
+  color: var(--navy-900, var(--navy));
+  font-weight: 800;
+}
+.cash-before-after {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--r-md, 12px);
+  background: var(--paper, var(--evidence));
+  border: 1px solid var(--hairline, var(--divider));
+}
+.cash-before-after > div {
+  display: flex;
+  flex-direction: column;
+}
+.cash-before-after span {
+  font-size: 0.78rem;
+  color: var(--text-2);
+}
+.cash-before-after .money {
+  font-size: 1.15rem;
+  color: var(--navy-900, var(--navy));
+}
+.cash-before-after .is-after .money {
+  color: var(--gold-text);
+}
+.cash-before-after > svg {
+  color: var(--text-2);
+}
+.cash-remind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cash-chip {
+  border: 0;
+  font-weight: 700;
+}
+.cash-chip-disputed {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.cash-chip-declined {
+  background: #efece4;
+  color: #4f5869;
+}
+.book-chip[aria-pressed='true'] {
+  background: var(--navy-900, var(--navy));
+  border-color: var(--navy-900, var(--navy));
+  color: #fff;
+}
+.book-chip[aria-pressed='true'] .book-chip-n {
+  background: var(--gold-bright, var(--gold));
+  color: var(--navy-950, var(--navy));
+}

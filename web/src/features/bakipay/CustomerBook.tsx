@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { get } from '../../lib/api';
 import { useResource } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { Badge, ErrorState, Icon, Loading, Money, Sheet, inr } from '../../components/ui';
+import { ErrorState, Icon, Loading, Money, Sheet, inr } from '../../components/ui';
+import { Avatar, Skeleton, StatusChip } from '../../components/kit';
 import type { Key } from '../../locales/en';
 import type { Balance, CashReport, Payment } from './types';
 import { CashCard } from './cash';
@@ -88,7 +89,7 @@ export function CustomerBook({ runId, refreshKey, footer }: { runId: string; ref
       {res.error ? (
         <ErrorState error={res.error} onRetry={res.reload} homeLink={false} />
       ) : !b ? (
-        <Loading />
+        <Skeleton variant="rows" lines={4} label={t('kit.loading')} />
       ) : (
         <>
           <p className="small" role="status">
@@ -97,56 +98,36 @@ export function CustomerBook({ runId, refreshKey, footer }: { runId: string; ref
           {b.rows.length === 0 ? (
             <p className="muted">{t('book.empty')}</p>
           ) : (
-            <table className="data stackable book-table">
-              <caption className="sr-only">{t('book.title')}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t('merchant.colCustomer')}</th>
-                  <th scope="col" className="r">
-                    {t('book.colDue')}
-                  </th>
-                  <th scope="col">{t('merchant.colPayer')}</th>
-                  <th scope="col">{t('merchant.colLastPaid')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {b.rows.map((r) => (
-                  <tr key={r.id}>
-                    <td className="cell-head" data-label={t('merchant.colCustomer')}>
-                      <button type="button" className="book-name" onClick={() => setOpen(r.id)} aria-label={t('book.open', { name: r.name })}>
-                        {r.name}
-                      </button>
-                      <span className="hint" style={{ display: 'block', fontWeight: 400 }}>
-                        {r.phone}
+            <ul className="book-list" aria-label={t('book.title')}>
+              {b.rows.map((r) => (
+                <li key={r.id} className="book-row">
+                  <button type="button" className="book-row-btn" onClick={() => setOpen(r.id)} aria-label={t('book.open', { name: r.name })} aria-haspopup="dialog">
+                    <Avatar name={r.name} size={40} tone={r.payerType === 'STOP' ? 'gold' : 'soft'} />
+                    <span className="book-row-main">
+                      <span className="book-row-name">{r.name}</span>
+                      <span className="book-row-sub">
+                        {r.phone} · {t('merchant.colLastPaid')} {lastPaidLabel(r.lastPaid)}
                       </span>
-                    </td>
-                    <td className="r" data-label={t('book.colDue')}>
-                      {r.balance.dueNowPaise === 0 ? <span className="muted">{t('book.paidUp')}</span> : <Money paise={r.balance.dueNowPaise} strong />}
-                      {r.balance.todayPaise > 0 && (
-                        <span className="hint" style={{ display: 'block' }}>
-                          {t('merchant.todayOpen', { amount: inr(r.balance.todayPaise) })}
-                        </span>
-                      )}
-                      {r.balance.cashAwaitingPaise > 0 && (
-                        <span style={{ display: 'block' }}>
-                          <Badge tone="warn" icon="clock">
+                      <span className="book-row-chips">
+                        <StatusChip tone={payerTone[r.payerType]} icon={payerIcon[r.payerType]}>
+                          {t(`merchant.payer.${r.payerType}` as Key)}
+                        </StatusChip>
+                        {r.balance.cashAwaitingPaise > 0 && (
+                          <StatusChip tone="warn" icon="clock">
                             {t('cash.customerAwaiting', { amount: inr(r.balance.cashAwaitingPaise) })}
-                          </Badge>
-                        </span>
-                      )}
-                    </td>
-                    <td data-label={t('merchant.colPayer')}>
-                      <Badge tone={payerTone[r.payerType]} icon={payerIcon[r.payerType]}>
-                        {t(`merchant.payer.${r.payerType}` as Key)}
-                      </Badge>
-                    </td>
-                    <td className="num" data-label={t('merchant.colLastPaid')}>
-                      {lastPaidLabel(r.lastPaid)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          </StatusChip>
+                        )}
+                      </span>
+                    </span>
+                    <span className="book-row-end">
+                      {r.balance.dueNowPaise === 0 ? <span className="book-paid">{t('book.paidUp')}</span> : <Money paise={r.balance.dueNowPaise} strong />}
+                      {r.balance.todayPaise > 0 && <span className="book-row-today">{t('merchant.todayOpen', { amount: inr(r.balance.todayPaise) })}</span>}
+                    </span>
+                    <Icon name="arrowRight" size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}
@@ -185,11 +166,12 @@ function CustomerSheet({ runId, id, refreshKey, onClose }: { runId: string; id: 
         res.error ? <ErrorState error={res.error} onRetry={res.reload} homeLink={false} /> : <Loading />
       ) : (
         <div className="stack">
-          <div className="spread">
+          <div className="sheet-person">
+            <Avatar name={d.customer.name} size={44} tone="soft" />
             <span className="small muted">{d.customer.phone}</span>
-            <Badge tone={payerTone[d.customer.payerType]} icon={payerIcon[d.customer.payerType]}>
+            <StatusChip tone={payerTone[d.customer.payerType]} icon={payerIcon[d.customer.payerType]}>
               {t(`merchant.payer.${d.customer.payerType}` as Key)}
-            </Badge>
+            </StatusChip>
           </div>
           <div className="cash-balance">
             <div className="cash-balance-row">
