@@ -24,6 +24,7 @@ import { Receipt } from '../../components/receipt';
 import type { Checkout, Payment, Quote } from './types';
 
 type Choice = 'TODAY' | 'FULL' | 'PARTIAL';
+const statusRank = (s: Payment['status']) => (s === 'AWAITING_MERCHANT' ? 0 : s === 'PROCESSING' ? 1 : 2);
 
 export function CheckoutPage() {
   const { checkoutRef = '' } = useParams();
@@ -44,11 +45,11 @@ export function CheckoutPage() {
   const [showItems, setShowItems] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
   const keyRef = useRef<string | null>(null);
-  const headRef = useFocusHeading<HTMLHeadingElement>(`${checkoutRef}-${step}-${co?.personaRequired}`);
-
   // resume a processing / awaiting payment after refresh
   const active = co && !co.personaRequired ? co.activePayment : null;
   const shown = payment ?? active;
+  // focus follows the page step and every change of the payment's status
+  const headRef = useFocusHeading<HTMLHeadingElement>(`${checkoutRef}-${step}-${co?.personaRequired}-${step === 'result' ? shown?.status : ''}`);
   useEffect(() => {
     if (active && step === 'choose') setStep('result');
   }, [active, step]);
@@ -59,7 +60,7 @@ export function CheckoutPage() {
     const timer = setInterval(async () => {
       try {
         const out = await get<{ payment: Payment }>(`/runs/${co.runId}/bakipay/payments/${shown.id}`);
-        setPayment(out.payment);
+        setPayment((cur) => (!cur || statusRank(out.payment.status) >= statusRank(cur.status) ? out.payment : cur));
         if (out.payment.status !== 'PROCESSING') void res.reload();
       } catch {
         /* keep the checking state; the next tick retries */
@@ -68,11 +69,12 @@ export function CheckoutPage() {
     return () => clearInterval(timer);
   }, [co, shown, res]);
 
-  // keep payment in sync with live server state (merchant approval etc.)
+  // keep payment in sync with live server state (merchant approval etc.); a status only moves forward,
+  // so an older server snapshot can never overwrite a newer confirmed result
   useEffect(() => {
     if (!co || co.personaRequired || !payment) return;
     const fresh = co.payments.find((p) => p.id === payment.id);
-    if (fresh && fresh.status !== payment.status) setPayment(fresh);
+    if (fresh && statusRank(fresh.status) > statusRank(payment.status)) setPayment(fresh);
   }, [co, payment]);
 
   const choosePersona = async () => {
@@ -480,15 +482,9 @@ export function CheckoutPage() {
 
 function ResultView({ co, p, headRef, onStartOver }: { co: Extract<Checkout, { personaRequired: false }>; p: Payment; headRef: React.Ref<HTMLHeadingElement>; onStartOver: () => void }) {
   const { t, locale } = useI18n();
-  const live = (
-    <div aria-live="polite" className="sr-only">
-      {p.status === 'CONFIRMED' ? t('baki.paymentRecorded') : p.status === 'PROCESSING' ? t('baki.checking') : ''}
-    </div>
-  );
   if (p.status === 'CONFIRMED' && p.receiptId) {
     return (
       <>
-        {live}
         <Receipt
           headingRef={headRef}
           title={t('baki.paymentRecorded')}
@@ -529,7 +525,6 @@ function ResultView({ co, p, headRef, onStartOver }: { co: Extract<Checkout, { p
   const m = map[p.status] ?? map.PROCESSING;
   return (
     <>
-      {live}
       <PageHeading ref={headRef} eyebrow={co.merchant.name}>
         {m.title}
       </PageHeading>

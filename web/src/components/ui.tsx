@@ -121,8 +121,9 @@ export function Money({ paise, className = '', strong = false }: { paise: number
   const text = formatINR(paise);
   const Tag = strong ? 'strong' : 'span';
   return (
-    <Tag className={`money ${className}`} aria-label={spokenINR(paise)}>
+    <Tag className={`money ${className}`}>
       <span aria-hidden="true">{text}</span>
+      <span className="sr-only">{spokenINR(paise)}</span>
     </Tag>
   );
 }
@@ -302,11 +303,11 @@ export function AppShell({ module, persona, children, stage = false, right }: { 
       </a>
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to={stage ? '/demo' : '#'} className="brand" onClick={stage ? undefined : (e) => e.preventDefault()} aria-label={stage ? t('shell.homeAria') : undefined} tabIndex={stage ? 0 : -1}>
+          <Link to={stage ? '/demo' : '#'} className="brand" onClick={stage ? undefined : (e) => e.preventDefault()} tabIndex={stage ? 0 : -1}>
             <BrandMark />
             <span style={{ minWidth: 0 }}>
               <span className="brand-name">
-                Paisa Wapas{module ? <span className="muted"> · {module}</span> : null}
+                Paisa Wapas{module ? <span className="muted brand-module"> · {module}</span> : null}
               </span>
               <span className="brand-sub">{persona ?? t('shell.team')}</span>
             </span>

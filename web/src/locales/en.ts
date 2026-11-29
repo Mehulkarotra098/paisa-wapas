@@ -50,7 +50,7 @@ export const en = {
   'explain.BAKI_NEEDS_MERCHANT': (p) => `This payment is above ${inr(p.threshold)}, so the shop approves the exact amount before it is processed.`,
   'explain.AK_CAP': (p) => `You can release up to ${p.pct}% of verified earnings, rounded down to the rupee: ${inr(p.cap)} of ${inr(p.verified)}. ${inr(p.outside)} stays for the scheduled settlement.`,
   'explain.AK_HOLD': (p) =>
-    `A ${inr(p.held)} delivery was reversed. That amount is under review (order ${p.ref}). Verified earnings are ${inr(p.verified)}, so up to ${inr(p.cap)} can be released and ${inr(p.outside)} stays for the scheduled settlement.`,
+    `Order ${p.ref} (${inr(p.held)}) is left out, so verified earnings are ${inr(p.verified)}. 90% of that, rounded down to the rupee, is ${inr(p.cap)}. ${inr(p.outside)} stays for the scheduled settlement.`,
   'explain.JOD_INCENTIVE_CANDIDATE': (p) =>
     `${p.payer}'s statement shows ${inr(p.statement)}, but the AIS shows ${inr(p.ais)}. The ${inr(p.diff)} difference may be a separate incentive. Check your ${p.payer} app and tell us which is right.`,
   'explain.TAX_CREDIT_NOT_MATCHED': (p) => `${inr(p.amount)} appears on your statement, but hasn't matched the tax record. Ask ${p.payer} (the deductor) to check its TDS filing.`,

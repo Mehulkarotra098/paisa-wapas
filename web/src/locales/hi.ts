@@ -45,7 +45,7 @@ export const hi: Messages = {
   'explain.BAKI_NEEDS_MERCHANT': (p) => `Yeh payment ${inr(p.threshold)} se zyada hai, isliye process hone se pehle dukaan exact amount approve karegi.`,
   'explain.AK_CAP': (p) => `Verified kamai ka ${p.pct}% tak release kar sakte hain, rupee mein round down: ${inr(p.verified)} mein se ${inr(p.cap)}. ${inr(p.outside)} scheduled settlement ke liye rahega.`,
   'explain.AK_HOLD': (p) =>
-    `${inr(p.held)} ki delivery reverse hui hai. Yeh amount review mein hai (order ${p.ref}). Verified kamai ${inr(p.verified)} hai, isliye ${inr(p.cap)} tak release ho sakta hai aur ${inr(p.outside)} scheduled settlement ke liye rahega.`,
+    `Order ${p.ref} (${inr(p.held)}) ko bahar rakha, isliye verified kamai ${inr(p.verified)} hai. Uska 90%, rupee mein round down, ${inr(p.cap)} hai. ${inr(p.outside)} scheduled settlement ke liye rahega.`,
   'explain.JOD_INCENTIVE_CANDIDATE': (p) =>
     `${p.payer} ke statement mein ${inr(p.statement)} hai, lekin AIS mein ${inr(p.ais)}. ${inr(p.diff)} ka farak alag incentive ho sakta hai. Apna ${p.payer} app check karke batayein kaunsa sahi hai.`,
   'explain.TAX_CREDIT_NOT_MATCHED': (p) => `Statement mein ${inr(p.amount)} hai, lekin tax record se match nahi hua. ${p.payer} (deductor) se unki TDS filing check karne ko kahein.`,

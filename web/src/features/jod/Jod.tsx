@@ -259,14 +259,18 @@ export function JodReviewPage() {
   const res = useJod(runId);
   const headRef = useFocusHeading<HTMLHeadingElement>(caseId);
   const [busy, setBusy] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ field: string; value: unknown } | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [evidence, setEvidence] = useState<Payer | null>(null);
   const v = res.data;
   const c = v?.taxCase;
+  /** what the control shows: the server value, or the choice being saved right now */
+  const shown = <T,>(field: string, server: T): T => (pending && pending.field === field ? (pending.value as T) : server);
 
   const confirm = async (field: string, value: unknown) => {
     if (!c) return;
     setBusy(field);
+    setPending({ field, value });
     setErr(null);
     try {
       const out = await post<JodView>(`/runs/${runId}/jod/cases/${c.id}/confirmations`, { field, value, caseVersion: c.version });
@@ -276,6 +280,7 @@ export function JodReviewPage() {
       void res.reload();
     } finally {
       setBusy(null);
+      setPending(null);
     }
   };
   const draft = async () => {
@@ -428,7 +433,7 @@ export function JodReviewPage() {
                 </tbody>
               </table>
               <label className="check">
-                <input type="checkbox" checked={c.rowsConfirmed} disabled={busy !== null || c.rowsConfirmed} onChange={() => confirm('rowsConfirmed', true)} />
+                <input type="checkbox" checked={shown('rowsConfirmed', c.rowsConfirmed)} disabled={busy !== null || c.rowsConfirmed} onChange={() => confirm('rowsConfirmed', true)} />
                 <span>{t('jod.rowsConfirm')}</span>
               </label>
             </section>
@@ -448,7 +453,7 @@ export function JodReviewPage() {
                   </legend>
                   {(['SEPARATE', 'INCLUDED', 'UNSURE'] as const).map((o) => (
                     <label key={o} className="choice">
-                      <input type="radio" name="inc" checked={c.incentiveChoice === o} onChange={() => confirm('incentive', o)} />
+                      <input type="radio" name="inc" checked={shown('incentive', c.incentiveChoice) === o} onChange={() => confirm('incentive', o)} />
                       <span className="choice-title">{t(`jod.inc.${o}` as Key)}</span>
                       <span className="choice-amount">{o === 'SEPARATE' ? inr(R.statementGrossPaise + R.incentiveCandidatePaise) : o === 'INCLUDED' ? inr(R.statementGrossPaise) : ''}</span>
                       <span className="choice-detail">{t(`jod.inc.${o}.detail` as Key)}</span>
@@ -479,7 +484,7 @@ export function JodReviewPage() {
                 </dl>
                 <p className="small">{t('jod.unmatchedNext')}</p>
                 <label className="check">
-                  <input type="checkbox" checked={c.ackUnmatched} disabled={busy !== null || c.ackUnmatched} onChange={() => confirm('ackUnmatched', true)} />
+                  <input type="checkbox" checked={shown('ackUnmatched', c.ackUnmatched)} disabled={busy !== null || c.ackUnmatched} onChange={() => confirm('ackUnmatched', true)} />
                   <span>{t('jod.ackLabel', { matched: inr(R.matchedCreditsPaise), unmatched: inr(R.unmatchedCreditsPaise) })}</span>
                 </label>
               </section>
@@ -488,9 +493,9 @@ export function JodReviewPage() {
             <section className="panel stack" aria-labelledby="prof-h">
               <h2 id="prof-h">{t('jod.profileTitle')}</h2>
               <p className="small muted">{t('jod.profileHint')}</p>
-              <ProfileQ label={t('jod.q.residency')} name="residency" value={c.profile.residency} options={[['RESIDENT', t('jod.a.resident')], ['NON_RESIDENT', t('jod.a.nonResident')]]} onPick={(x) => confirm('profile.residency', x)} disabled={busy !== null} />
-              <ProfileQ label={t('jod.q.otherIncome')} name="otherIncome" value={c.profile.otherIncome} options={[['NONE', t('jod.a.none')], ['YES', t('jod.a.yes')]]} onPick={(x) => confirm('profile.otherIncome', x)} disabled={busy !== null} />
-              <ProfileQ label={t('jod.q.receipts')} name="receipts" value={c.profile.receipts} options={[['DIGITAL', t('jod.a.digital')], ['SOME_CASH', t('jod.a.someCash')]]} onPick={(x) => confirm('profile.receipts', x)} disabled={busy !== null} />
+              <ProfileQ label={t('jod.q.residency')} name="residency" value={shown('profile.residency', c.profile.residency)} options={[['RESIDENT', t('jod.a.resident')], ['NON_RESIDENT', t('jod.a.nonResident')]]} onPick={(x) => confirm('profile.residency', x)} disabled={busy !== null} />
+              <ProfileQ label={t('jod.q.otherIncome')} name="otherIncome" value={shown('profile.otherIncome', c.profile.otherIncome)} options={[['NONE', t('jod.a.none')], ['YES', t('jod.a.yes')]]} onPick={(x) => confirm('profile.otherIncome', x)} disabled={busy !== null} />
+              <ProfileQ label={t('jod.q.receipts')} name="receipts" value={shown('profile.receipts', c.profile.receipts)} options={[['DIGITAL', t('jod.a.digital')], ['SOME_CASH', t('jod.a.someCash')]]} onPick={(x) => confirm('profile.receipts', x)} disabled={busy !== null} />
               {R.profileIssues.length > 0 && (
                 <Notice tone="bad" title={t('jod.needsReviewTitle')} live>
                   <p>{t('jod.needsReviewBody')}</p>

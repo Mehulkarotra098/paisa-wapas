@@ -84,12 +84,12 @@ export function RiderPage() {
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [showTrips, setShowTrips] = useState(false);
   const keyRef = useRef<string | null>(null);
-  const headRef = useFocusHeading<HTMLHeadingElement>(`${runId}-${step}`);
 
   useEffect(() => {
     if (v && amount === '' && v.summary.availablePaise > 0) setAmount(String(v.summary.availablePaise / 100));
   }, [v, amount]);
   const shown = rel ?? v?.activeRelease ?? null;
+  const headRef = useFocusHeading<HTMLHeadingElement>(`${runId}-${step}-${step === 'result' ? shown?.status : ''}`);
   useEffect(() => {
     if (v?.activeRelease && step === 'home') setStep('result');
   }, [v, step]);
@@ -442,9 +442,6 @@ export function RiderPage() {
           <>
             {shown.status === 'CONFIRMED' && shown.receiptId ? (
               <>
-                <div aria-live="polite" className="sr-only">
-                  {t('ak.released')}
-                </div>
                 <Receipt
                   headingRef={headRef}
                   title={t('ak.released')}
@@ -484,7 +481,7 @@ export function RiderPage() {
             ) : (
               <>
                 <PageHeading ref={headRef}>{shown.status === 'FAILED' ? t('ak.failed') : t('ak.checking')}</PageHeading>
-                <div aria-live="polite">
+                <div>
                   <Notice tone={shown.status === 'FAILED' ? 'bad' : 'info'} icon={shown.status === 'FAILED' ? undefined : 'clock'}>
                     <div className="row" style={{ gap: 10 }}>
                       {shown.status === 'PROCESSING' && <span className="spinner" aria-hidden="true" />}
