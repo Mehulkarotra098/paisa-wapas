@@ -101,10 +101,13 @@ export function CustomerBook({ runId, refreshKey, footer }: { runId: string; ref
             <ul className="book-list" aria-label={t('book.title')}>
               {b.rows.map((r) => (
                 <li key={r.id} className="book-row">
-                  <button type="button" className="book-row-btn" onClick={() => setOpen(r.id)} aria-label={t('book.open', { name: r.name })} aria-haspopup="dialog">
+                  {/* the name is the button; its hit area stretches over the whole row */}
+                  <div className="book-row-btn">
                     <Avatar name={r.name} size={40} tone={r.payerType === 'STOP' ? 'gold' : 'soft'} />
                     <span className="book-row-main">
-                      <span className="book-row-name">{r.name}</span>
+                      <button type="button" className="book-row-name book-row-link" onClick={() => setOpen(r.id)} aria-label={t('book.open', { name: r.name })} aria-haspopup="dialog">
+                        {r.name}
+                      </button>
                       <span className="book-row-sub">
                         {r.phone} · {t('merchant.colLastPaid')} {lastPaidLabel(r.lastPaid)}
                       </span>
@@ -124,7 +127,7 @@ export function CustomerBook({ runId, refreshKey, footer }: { runId: string; ref
                       {r.balance.todayPaise > 0 && <span className="book-row-today">{t('merchant.todayOpen', { amount: inr(r.balance.todayPaise) })}</span>}
                     </span>
                     <Icon name="arrowRight" size={16} />
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>

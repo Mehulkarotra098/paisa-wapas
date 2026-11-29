@@ -11,6 +11,14 @@ import { CashCard, NoticeList, ShopDecision } from './cash';
 import { CustomerBook } from './CustomerBook';
 import { AILine } from '../../components/ailine';
 
+function topIsNarrow() {
+  try {
+    return (window.top ?? window).matchMedia('(max-width: 640px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function MerchantPage() {
   const [sp] = useSearchParams();
   const runId = sp.get('run') ?? '';
@@ -25,6 +33,8 @@ export function MerchantPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const m = res.data;
+  // inside the stage on a laptop or tablet the stage's scan card speaks; on a phone-width stage this screen speaks itself
+  const stageSpeaks = isEmbedded && !topIsNarrow();
 
   useEffect(() => {
     if (!m) return;
@@ -92,7 +102,7 @@ export function MerchantPage() {
           </div>
           <div className="store-head-sound">
             {/* inside the stage frame the stage's own speaker talks, so this one only shows the caption */}
-            <Soundbox compact quiet={isEmbedded} ready={!!m} amountPaise={m.receipts[0]?.amountPaise ?? null} eventId={m.receipts[0]?.receiptId ?? null} />
+            <Soundbox compact quiet={stageSpeaks} ready={!!m} amountPaise={m.receipts[0]?.amountPaise ?? null} eventId={m.receipts[0]?.receiptId ?? null} />
           </div>
         </header>
 
@@ -122,8 +132,7 @@ export function MerchantPage() {
             <KpiTile tone="gold" label={t('merchant.oldRecovered')} paise={m.summary.oldDuesRecoveredPaise} />
             <KpiTile label={t('merchant.todayPaid')} paise={m.summary.todaysPurchasesPaidPaise} />
             <KpiTile label={t('cash.kpiAwaiting')} paise={m.summary.cashAwaitingPaise} foot={t('cash.kpiAwaitingN', { n: m.summary.cashAwaitingCount })} />
-            <KpiTile label={t('cash.kpiConfirmed')} paise={m.summary.cashConfirmedPaise} />
-            <KpiTile label={t('merchant.balance')} paise={m.merchant.balancePaise} foot={t('baki.testShort')} />
+            <KpiTile label={t('cash.kpiConfirmed')} paise={m.summary.cashConfirmedPaise} foot={`${t('merchant.balance')} ${inr(m.merchant.balancePaise)} · ${t('baki.testShort')}`} />
           </div>
           {(m.summary.cashConfirmedPaise > 0 || m.summary.cashAwaitingPaise > 0) && <p className="small muted">{t('cash.kpiNote')}</p>}
         </section>

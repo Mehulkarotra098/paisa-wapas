@@ -212,9 +212,7 @@ export function CheckoutPage() {
     return (
       <AppShell module="BakiPay" persona={t('baki.personaUnknown')}>
         <div className="page page-narrow stack">
-          <PageHeading ref={headRef} eyebrow={co.merchant.name} sub={t('baki.billRef', { invoice: co.invoiceNo })}>
-            {t('baki.whoPays')}
-          </PageHeading>
+          <PageHeading ref={headRef}>{t('baki.whoPays')}</PageHeading>
           <section className="pay-sheet gate-sheet">
             <div className="pay-merchant">
               <Avatar name={co.merchant.name} size={44} tone="navy" />
@@ -286,7 +284,7 @@ export function CheckoutPage() {
       <div className={`page page-narrow stack ${step !== 'result' ? 'has-action-bar' : ''}`}>
         {step === 'bill' && (
           <>
-            <PageHeading ref={headRef} eyebrow={co.merchant.name} sub={t('baki.billRef', { invoice: co.invoiceNo })}>
+            <PageHeading ref={headRef} eyebrow={t('baki.billRef', { invoice: co.invoiceNo })}>
               {t('baki.title')}
             </PageHeading>
 

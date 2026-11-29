@@ -2502,3 +2502,252 @@ ol.stepper li[data-state='current'] {
     gap: 10px;
   }
 }
+
+/* customer book: the name button's hit area covers the row (one control per row, readable name) */
+.book-row {
+  position: relative;
+}
+.book-row-btn {
+  cursor: default;
+}
+.book-row-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--navy-900);
+  text-align: left;
+  cursor: pointer;
+}
+.book-row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.book-row:hover {
+  background: var(--paper);
+}
+.book-row-link:focus-visible {
+  outline: none;
+}
+.book-row-link:focus-visible::after {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+  border-radius: 4px;
+}
+
+/* ============ stage scenes: real pages in plain panels (no device mockups) ============ */
+.stage-main {
+  max-width: 1680px;
+}
+.scene-grid {
+  display: grid;
+  gap: 16px;
+  height: clamp(480px, calc(100dvh - var(--stage-chrome)), 1000px);
+  min-height: 0;
+}
+/* BakiPay: scan card | customer 40% | shop counter 60% */
+.scene-bakipay {
+  grid-template-columns: 236px minmax(0, 4fr) minmax(0, 6fr);
+}
+/* AajKiKamai and JOD: the app, and what the scene shows */
+.scene-app {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+}
+.view-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--e2);
+  overflow: hidden;
+}
+.view-panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 8px 0 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--navy-900);
+  background: var(--paper);
+  border-bottom: 1px solid var(--hairline);
+}
+.view-panel-bar > svg {
+  color: var(--gold-text);
+}
+.view-panel-bar > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-panel-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--text-2);
+}
+.view-panel-open:hover {
+  background: var(--navy-tint);
+  color: var(--navy-900);
+}
+.view-panel iframe {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  display: block;
+  background: var(--canvas);
+}
+.scene-grid .scan-card {
+  min-height: 0;
+  overflow: auto;
+}
+.scene-grid .scene-side {
+  align-self: start;
+  max-height: 100%;
+  overflow: auto;
+}
+.view-switch {
+  display: none;
+}
+
+/* short laptop screens (1440×626): hide the scan card's extras, keep the QR */
+@media (max-height: 720px) and (min-width: 1001px) {
+  .scene-grid .scan-card > p.small,
+  .scene-grid .scan-card .live-qr .btn {
+    display: none;
+  }
+  .scene-grid .live-qr-lg .live-qr-code svg {
+    width: 150px;
+    height: 150px;
+  }
+  .view-panel-bar {
+    min-height: 32px;
+  }
+}
+
+/* mid widths: customer and shop side by side, the scan card becomes a slim strip above them */
+@media (max-width: 1279px) and (min-width: 1001px) {
+  .scene-bakipay {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: auto;
+  }
+  .scene-bakipay .scan-card {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 12px 16px;
+    overflow: visible;
+  }
+  .scene-bakipay .scan-card .live-qr {
+    grid-row: span 3;
+    order: -1;
+  }
+  .scene-bakipay .scan-card .live-qr-code svg {
+    width: 112px;
+    height: 112px;
+  }
+  .scene-bakipay .view-panel {
+    height: clamp(460px, calc(100dvh - var(--stage-chrome) - 170px), 900px);
+  }
+}
+
+/* phones and small tablets: one view at a time with a clear switch, each view the full height */
+@media (max-width: 1000px) {
+  .view-switch {
+    display: flex;
+    margin: 0 0 12px;
+    padding: 4px;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    box-shadow: var(--e1);
+  }
+  .view-switch button {
+    flex: 1;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-2);
+    min-height: 44px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .view-switch button[aria-pressed='true'] {
+    background: var(--navy-900);
+    color: #fff;
+  }
+  .scene-grid,
+  .scene-bakipay,
+  .scene-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    height: auto;
+  }
+  .scene-grid[data-view='a'] > .view-panel-b,
+  .scene-grid[data-view='b'] > .view-panel-a,
+  .scene-grid[data-view='b'] > .scan-card {
+    display: none;
+  }
+  .scene-grid .view-panel {
+    height: max(560px, calc(100dvh - 150px));
+  }
+  .scene-grid .scene-side {
+    max-height: none;
+  }
+  /* the phone already is the phone: no QR to scan on the same screen */
+  .scene-bakipay .scan-card {
+    display: none;
+  }
+}
+@media (min-width: 641px) and (max-width: 1000px) {
+  .scene-bakipay[data-view='a'] .scan-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 8px 16px;
+  }
+  .scene-bakipay .scan-card .live-qr {
+    grid-row: span 3;
+    order: -1;
+  }
+  .scene-bakipay .scan-card .live-qr-code svg {
+    width: 112px;
+    height: 112px;
+  }
+}
+
+.splitbar-legend .money {
+  font-size: 0.86rem;
+}
+/* stage on phones: brand mark, badge and language in one row */
+@media (max-width: 440px) {
+  /* visually hidden, still the link's name */
+  .stage-top .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
