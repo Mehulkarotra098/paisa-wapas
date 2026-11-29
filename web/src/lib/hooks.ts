@@ -32,7 +32,13 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: unknown[])
   return { data, error, loading, reload, setData };
 }
 
-/** Server-sent change events for a run; falls back to polling if the stream drops. */
+/**
+ * Server-sent change events for a run; falls back to polling if the stream drops.
+ * On the public link the server has no long-lived streams (204), so pages poll: every 1.5 s while the tab
+ * is visible (a phone payment shows up on the merchant screen quickly), paused while it is hidden, and
+ * refreshed at once when the tab comes back.
+ */
+const POLL_MS = 1500;
 export function useRunStream(runId: string | null | undefined, onChange: () => void) {
   const cb = useRef(onChange);
   cb.current = onChange;
@@ -40,24 +46,37 @@ export function useRunStream(runId: string | null | undefined, onChange: () => v
     if (!runId) return;
     let es: EventSource | null = null;
     let poll: ReturnType<typeof setInterval> | null = null;
+    let polling = false;
+    const tick = () => {
+      if (document.visibilityState !== 'hidden') cb.current();
+    };
+    const startPoll = () => {
+      polling = true;
+      if (!poll) poll = setInterval(tick, POLL_MS);
+    };
+    const stopPoll = () => {
+      polling = false;
+      if (poll) {
+        clearInterval(poll);
+        poll = null;
+      }
+    };
+    const onVisible = () => {
+      if (polling && document.visibilityState === 'visible') cb.current();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     try {
       es = new EventSource(`/api/runs/${runId}/stream`);
       es.addEventListener('change', () => cb.current());
-      es.onerror = () => {
-        if (!poll) poll = setInterval(() => cb.current(), 3000);
-      };
-      es.onopen = () => {
-        if (poll) {
-          clearInterval(poll);
-          poll = null;
-        }
-      };
+      es.onerror = () => startPoll();
+      es.onopen = () => stopPoll();
     } catch {
-      poll = setInterval(() => cb.current(), 3000);
+      startPoll();
     }
     return () => {
       es?.close();
-      if (poll) clearInterval(poll);
+      stopPoll();
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [runId]);
 }
