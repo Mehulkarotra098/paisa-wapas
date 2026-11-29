@@ -4,7 +4,8 @@ import { parseWholeRupees } from '../../../../shared/money';
 import { ApiError, get, newKey, post } from '../../lib/api';
 import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { AppShell, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type IconName } from '../../components/ui';
+import { AppShell, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, inr, type IconName, type Tone } from '../../components/ui';
+import { Avatar, ListRow, PaymentSheet, StatStrip, StatusChip } from '../../components/kit';
 import { Receipt } from '../../components/receipt';
 import { AILine } from '../../components/ailine';
 import type { Key } from '../../locales/en';
@@ -125,32 +126,14 @@ interface QuoteOut {
   others: { platform: string; platformName: string; expectedPaise: number }[];
 }
 
-const CHIP_ICON: Record<Display, IconName> = {
-  CREDITED: 'checkCircle',
-  SENT: 'external',
-  OVERDUE: 'alert',
-  EXPECTED: 'clock',
-  UNCONFIRMED: 'alert',
+/* status → chip: icon + words always; colour only repeats what the words say */
+const STATUS: Record<Display, { tone: Tone; icon: IconName }> = {
+  CREDITED: { tone: 'ok', icon: 'checkCircle' },
+  SENT: { tone: 'info', icon: 'external' },
+  OVERDUE: { tone: 'warn', icon: 'alert' },
+  EXPECTED: { tone: 'neutral', icon: 'clock' },
+  UNCONFIRMED: { tone: 'warn', icon: 'alert' },
 };
-
-function StatusChip({ row }: { row: PayoutRow }) {
-  const { t } = useI18n();
-  const label = row.display === 'EXPECTED' ? t('ak.st.EXPECTED', { window: row.window.label }) : t(`ak.st.${row.display}` as Key);
-  return (
-    <span className={`ak-chip ak-chip-${row.display.toLowerCase()}`}>
-      <Icon name={CHIP_ICON[row.display]} size={16} />
-      <span>{label}</span>
-    </span>
-  );
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg className={`ak-chev ${open ? 'is-open' : ''}`} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-      <path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 const istTime = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', {
@@ -161,6 +144,14 @@ const istTime = (iso: string) =>
     hour12: true,
     timeZone: 'Asia/Kolkata',
   });
+
+/** Counts up from zero the first time, then glides between server values. Calm (instant) under reduced motion. */
+function CountMoney({ paise, className }: { paise: number; className?: string }) {
+  const [target, setTarget] = useState(0);
+  useEffect(() => setTarget(paise), [paise]);
+  const v = useCountUp(target, 700);
+  return <Money paise={v} className={className} strong />;
+}
 
 export function RiderPage() {
   const [sp] = useSearchParams();
@@ -336,50 +327,61 @@ export function RiderPage() {
     void res.reload();
   };
 
-  /* ---------- summary ---------- */
+  /* ---------- summary: the first thing on a phone ---------- */
   const verifiedGroups = v.groups.filter((g) => g.masked);
   const unconfirmed = v.groups.find((g) => !g.masked);
   const attention = S.attention.map((a) => byId[a.payoutId]).filter(Boolean);
+  const stats = tonight
+    ? [
+        {
+          label: t('ak.sumDueTomorrow'),
+          value: (
+            <span className="ak-stat-val">
+              <CountMoney paise={S.expectedPaise} className="ak-sum-amount" />
+              {S.earlyReleasedPaise > 0 && <span className="ak-sum-was">{t('ak.sumWas', { amount: inr(S.originalExpectedPaise) })}</span>}
+            </span>
+          ),
+          emphasis: true,
+        },
+        ...(S.earlyReleasedPaise > 0 ? [{ label: t('ak.sumReleased'), value: <CountMoney paise={S.earlyReleasedPaise} className="ak-sum-amount" /> }] : []),
+      ]
+    : [
+        { label: t('ak.sumExpected'), value: <CountMoney paise={S.expectedPaise} className="ak-sum-amount" /> },
+        { label: t('ak.sumConfirmed'), value: <CountMoney paise={S.confirmedPaise} className="ak-sum-amount" />, emphasis: true },
+        { label: t('ak.sumOutstanding'), value: <CountMoney paise={S.outstandingPaise} className="ak-sum-amount" /> },
+      ];
+  // the bar only draws server numbers as proportions; its words carry no extra amounts
+  const barTotal = Math.max(1, S.expectedPaise);
+  const pct = (paise: number) => `${Math.max(0, Math.min(100, (paise / barTotal) * 100))}%`;
   const summary = (
-    <section className="ak-summary" aria-label={t('ak.summaryAria')}>
-      <dl className="ak-sum-grid">
-        <div className="ak-sum-cell">
-          <dt>{tonight ? t('ak.sumDueTomorrow') : t('ak.sumExpected')}</dt>
-          <dd>
-            <Money paise={S.expectedPaise} className="ak-sum-amount" strong />
-            {S.earlyReleasedPaise > 0 && <span className="ak-sum-was">{t('ak.sumWas', { amount: inr(S.originalExpectedPaise) })}</span>}
-          </dd>
+    <section className="ak-hero" aria-label={t('ak.summaryAria')}>
+      <StatStrip label={t('ak.summaryAria')} items={stats} />
+      {!tonight && (
+        <div className="ak-bar" role="img" aria-label={t('ak.barAria', { received: inr(S.confirmedPaise), expected: inr(S.expectedPaise) })}>
+          <div className="ak-bar-track">
+            <span className="ak-bar-seg ak-bar-in" style={{ width: pct(S.confirmedPaise) }} />
+            <span className="ak-bar-seg ak-bar-sent" style={{ width: pct(S.sentAwaitingPaise) }} />
+          </div>
+          <ul className="ak-bar-legend" aria-hidden="true">
+            <li>
+              <span className="ak-key ak-key-in" />
+              {t('ak.barReceived')}
+            </li>
+            <li>
+              <span className="ak-key ak-key-sent" />
+              {t('ak.barSent')}
+            </li>
+            <li>
+              <span className="ak-key ak-key-out" />
+              {t('ak.barNotSent')}
+            </li>
+          </ul>
         </div>
-        {tonight ? (
-          S.earlyReleasedPaise > 0 && (
-            <div className="ak-sum-cell">
-              <dt>{t('ak.sumReleased')}</dt>
-              <dd>
-                <Money paise={S.earlyReleasedPaise} className="ak-sum-amount" strong />
-              </dd>
-            </div>
-          )
-        ) : (
-          <>
-            <div className="ak-sum-cell ak-sum-in">
-              <dt>{t('ak.sumConfirmed')}</dt>
-              <dd>
-                <Money paise={S.confirmedPaise} className="ak-sum-amount" strong />
-              </dd>
-            </div>
-            <div className="ak-sum-cell ak-sum-out">
-              <dt>{t('ak.sumOutstanding')}</dt>
-              <dd>
-                <Money paise={S.outstandingPaise} className="ak-sum-amount" strong />
-              </dd>
-            </div>
-          </>
-        )}
-      </dl>
+      )}
       <ul className="ak-dest-lines">
         {verifiedGroups.map((g) => (
           <li key={g.key}>
-            <Icon name="checkCircle" size={18} />
+            <Icon name="badgeCheck" size={18} />
             <span>
               {g.allPlatforms
                 ? t('ak.destAll', {
@@ -466,7 +468,7 @@ export function RiderPage() {
         )}
       </dl>
       <TripList row={row} />
-      <div className="ak-next">
+      <div className={`ak-next ${row.attention ? 'is-attn' : ''}`}>
         <span className="ak-next-label">{t('ak.dNext')}</span>
         <p>
           {row.nextAction === 'WAIT_WINDOW'
@@ -485,12 +487,14 @@ export function RiderPage() {
         )}
         {row.nextAction === 'CHECK_STATUS' && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => checkStatus(row)} disabled={busy !== null} aria-busy={busy === `check-${row.id}`}>
-            {busy === `check-${row.id}` ? t('ak.checkingNow') : t('ak.checkStatus')}
+            <Icon name="refresh" size={16} />
+            <span>{busy === `check-${row.id}` ? t('ak.checkingNow') : t('ak.checkStatus')}</span>
           </button>
         )}
         {row.nextAction === 'OPEN_SETTINGS' && (
           <button type="button" className="btn btn-primary btn-sm" onClick={() => (setRefreshMsg(null), setSettingsFor(row))}>
-            {t('ak.openSettings', { name: row.platformName })}
+            <Icon name="sliders" size={16} />
+            <span>{t('ak.openSettings', { name: row.platformName })}</span>
           </button>
         )}
       </div>
@@ -498,29 +502,32 @@ export function RiderPage() {
   );
   const rowItem = (row: PayoutRow) => {
     const isOpen = !!open[row.id];
+    const st = STATUS[row.display];
+    const label = row.display === 'EXPECTED' ? t('ak.st.EXPECTED', { window: row.window.label }) : t(`ak.st.${row.display}` as Key);
     return (
       <li key={row.id} className={`ak-row ${row.attention ? 'is-attn' : ''} ${isOpen ? 'is-open' : ''}`}>
-        <button type="button" className="ak-row-btn" aria-expanded={isOpen} aria-controls={`akd-${row.id}`} onClick={() => toggle(row)}>
-          <span className="ak-row-top">
-            <span className="ak-row-name">
-              <strong>{row.platformName}</strong>
-              <span className="ak-row-sub">{t('ak.rowDeliveries', { n: row.deliveries })}</span>
-            </span>
-            <span className="ak-row-amt">
-              <Money paise={row.expectedPaise} strong />
-              {row.earlyReleasedPaise > 0 && <span className="ak-sum-was">{t('ak.sumWas', { amount: inr(row.originalPaise) })}</span>}
-            </span>
-            <Chevron open={isOpen} />
-          </span>
-          <StatusChip row={row} />
-        </button>
+        <ListRow
+          name={row.platformName}
+          sub={
+            <>
+              {t('ak.rowDeliveries', { n: row.deliveries })}
+              {row.earlyReleasedPaise > 0 && <span className="ak-sum-was"> {t('ak.sumWas', { amount: inr(row.originalPaise) })}</span>}
+            </>
+          }
+          paise={row.expectedPaise}
+          status={{ tone: st.tone, icon: st.icon, label }}
+          onClick={() => toggle(row)}
+          expanded={isOpen}
+          controls={`akd-${row.id}`}
+          avatarTone={row.attention ? 'gold' : 'soft'}
+        />
         {isOpen && rowDetail(row)}
       </li>
     );
   };
   const rows = (
-    <section className="stack-sm" aria-labelledby="ak-rows-h">
-      <div>
+    <section className="ak-section" aria-labelledby="ak-rows-h">
+      <div className="ak-section-head">
         <h2 id="ak-rows-h" className="ak-h2">
           {t('ak.rowsTitle')}
         </h2>
@@ -529,14 +536,18 @@ export function RiderPage() {
       {v.groups.map((g) => (
         <div key={g.key} className={`ak-group ${g.masked ? '' : 'is-unconfirmed'}`}>
           <h3 className="ak-group-h">
-            <Icon name={g.masked ? 'checkCircle' : 'alert'} size={18} />
-            <span className="ak-group-acct">{g.masked ?? t('ak.groupUnconfirmed')}</span>
-            <span className="ak-group-sub">
-              {g.masked
-                ? t('ak.groupConfirmedBy', {
-                    names: g.platformNames.join(', '),
-                  })
-                : t('ak.groupUnconfirmedSub')}
+            <span className="ak-group-icon" aria-hidden="true">
+              <Icon name={g.masked ? 'bank' : 'alert'} size={18} />
+            </span>
+            <span className="ak-group-text">
+              <span className="ak-group-acct">{g.masked ?? t('ak.groupUnconfirmed')}</span>
+              <span className="ak-group-sub">
+                {g.masked
+                  ? t('ak.groupConfirmedBy', {
+                      names: g.platformNames.join(', '),
+                    })
+                  : t('ak.groupUnconfirmedSub')}
+              </span>
             </span>
           </h3>
           <ul className="ak-rows">{g.payoutIds.map((id) => rowItem(byId[id]))}</ul>
@@ -549,10 +560,17 @@ export function RiderPage() {
   const offer = v.earlyRelease;
   const tonightCard = offer && (
     <section className="ak-tonight" aria-labelledby="ak-tonight-h">
-      <span className="ak-optional">{t('ak.tonightOptional')}</span>
-      <h2 id="ak-tonight-h" className="ak-h2">
-        {t('ak.tonightTitle')}
-      </h2>
+      <div className="ak-tonight-head">
+        <span className="ak-tonight-icon" aria-hidden="true">
+          <Icon name="clock" size={20} />
+        </span>
+        <div>
+          <span className="ak-optional">{t('ak.tonightOptional')}</span>
+          <h2 id="ak-tonight-h" className="ak-h2">
+            {t('ak.tonightTitle')}
+          </h2>
+        </div>
+      </div>
       <p>
         {t('ak.tonightBody', {
           name: offer.platformName,
@@ -584,18 +602,18 @@ export function RiderPage() {
           {amountErr}
         </span>
       </div>
-      <div className="row">
+      <div className="row ak-quick">
         {[100000, offer.maxPaise]
           .filter((x, i, a) => x <= offer.maxPaise && a.indexOf(x) === i)
           .map((x) => (
-            <button key={x} type="button" className="chip-btn" onClick={() => setAmount(String(x / 100))}>
+            <button key={x} type="button" className="chip-btn" aria-pressed={amount === String(x / 100)} onClick={() => setAmount(String(x / 100))}>
               {inr(x)}
             </button>
           ))}
       </div>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary btn-block"
         onClick={() => reviewRelease(amount ? parseWholeRupees(amount) : null)}
         disabled={busy !== null}
         aria-busy={busy === 'quote'}
@@ -605,43 +623,71 @@ export function RiderPage() {
     </section>
   );
 
+  /* ---------- deliveries behind the payouts (a picture, no new numbers) ---------- */
+  const maxDeliv = Math.max(1, ...v.payouts.map((p) => p.deliveries));
+  const deliveries = v.payouts.length > 0 && (
+    <section className="ak-card ak-deliv" aria-labelledby="ak-deliv-h">
+      <h2 id="ak-deliv-h" className="ak-h2">
+        {t('ak.delivTitle')}
+      </h2>
+      <p className="small muted">{t('ak.delivSub', { n: v.rider.deliveriesToday })}</p>
+      <ul className="ak-deliv-list">
+        {v.payouts.map((p) => (
+          <li key={p.id}>
+            <span className="ak-deliv-top">
+              <span className="ak-deliv-name">
+                <Avatar name={p.platformName} size={28} tone="soft" />
+                <strong>{p.platformName}</strong>
+                <span className="small muted">{t('ak.delivLine', { n: p.deliveries })}</span>
+              </span>
+              <Money paise={p.tripsTotalPaise} strong />
+            </span>
+            <span className="ak-deliv-bar" aria-hidden="true">
+              <span style={{ width: `${(p.deliveries / maxDeliv) * 100}%` }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
   const bankLines = v.bankLines.length > 0 && (
-    <section className="ak-bank" aria-labelledby="ak-bank-h">
+    <section className="ak-card ak-bank" aria-labelledby="ak-bank-h">
       <h2 id="ak-bank-h" className="ak-h2">
         {t('ak.bankTitle')}
       </h2>
       <ul className="ak-bank-list">
         {v.bankLines.map((c) => {
-          const counted = c.classification === 'EARNINGS_MATCHED';
+          const isCounted = c.classification === 'EARNINGS_MATCHED';
           return (
-            <li key={c.id} className={counted ? 'is-counted' : 'is-not'}>
+            <li key={c.id} className={isCounted ? 'is-counted' : 'is-not'}>
               <span className="ak-bank-top">
                 <span className="ak-bank-acct">
-                  {c.masked} · <span className="num">{istTime(c.at)}</span>
+                  <Icon name="bank" size={16} />
+                  <span>
+                    {c.masked} · <span className="num">{istTime(c.at)}</span>
+                  </span>
                 </span>
                 <Money paise={c.amountPaise} strong />
               </span>
-              <span className="ak-mono small">{c.narration}</span>
-              <span className={`ak-chip ${counted ? 'ak-chip-credited' : 'ak-chip-expected'}`}>
-                <Icon name={counted ? 'checkCircle' : 'xCircle'} size={16} />
-                <span>
-                  {counted
-                    ? t('ak.bankCounted', { name: c.matchedPlatformName ?? '' })
-                    : c.classification === 'NOT_EARNINGS_LOAN'
-                      ? t('ak.bankLoan')
-                      : t('ak.bankNoRef')}
-                </span>
-              </span>
+              <span className="ak-mono small ak-bank-narr">{c.narration}</span>
+              <StatusChip tone={isCounted ? 'ok' : 'neutral'} icon={isCounted ? 'checkCircle' : 'xCircle'}>
+                {isCounted
+                  ? t('ak.bankCounted', { name: c.matchedPlatformName ?? '' })
+                  : c.classification === 'NOT_EARNINGS_LOAN'
+                    ? t('ak.bankLoan')
+                    : t('ak.bankNoRef')}
+              </StatusChip>
             </li>
           );
         })}
       </ul>
-      <p className="small">{t('ak.matchRule')}</p>
+      <p className="small muted">{t('ak.matchRule')}</p>
     </section>
   );
 
   const history = v.history.length > 0 && (
-    <section className="ak-history" aria-labelledby="ak-hist-h">
+    <section className="ak-card ak-history" aria-labelledby="ak-hist-h">
       <h2 id="ak-hist-h" className="ak-h2">
         {t('ak.historyTitle')}
       </h2>
@@ -653,10 +699,9 @@ export function RiderPage() {
               <Money paise={d.totalPaise} strong />
             </span>
             <span className="small muted">{d.items.map((i) => `${i.platformName} ${inr(i.amountPaise)}`).join(' · ')}</span>
-            <span className="ak-chip ak-chip-credited">
-              <Icon name="checkCircle" size={16} />
-              <span>{t('ak.historyCredited', { account: d.masked })}</span>
-            </span>
+            <StatusChip tone="ok" icon="checkCircle">
+              {t('ak.historyCredited', { account: d.masked })}
+            </StatusChip>
           </li>
         ))}
       </ul>
@@ -665,7 +710,7 @@ export function RiderPage() {
 
   return (
     <AppShell module="AajKiKamai" persona={v.rider.balancePaise > 0 ? t('ak.personaLanded', { amount: inr(v.rider.balancePaise) }) : t('ak.persona')}>
-      <div className={`page page-narrow stack ak ${step === 'review' ? 'has-action-bar' : ''}`}>
+      <div className={`page ak ${step === 'home' ? 'ak-wide' : 'page-narrow'} stack ${step === 'review' ? 'has-action-bar' : ''}`}>
         {step === 'home' && (
           <>
             <PageHeading
@@ -675,30 +720,37 @@ export function RiderPage() {
             >
               {tonight ? t('ak.titleTonight') : t('ak.titleMorning')}
             </PageHeading>
-            {summary}
-            {!tonight && <AILine runId={runId} decision="ak-release" version={`${S.confirmedPaise}-${S.attention.map((a) => a.display).join('')}-${v.groups.length}`} />}
-            {tonight && confirmedRelease && (
-              <Notice
-                tone="ok"
-                title={t('ak.releasedTitle', {
-                  amount: inr(confirmedRelease.amountPaise),
-                })}
-              >
-                <p>
-                  {t('ak.tomorrowFrom', {
-                    name: confirmedRelease.platformName,
-                  })}
-                  : {inr(confirmedRelease.platformTomorrowAfterPaise ?? 0)} · {t('ak.totalTomorrow')}: {inr(confirmedRelease.totalTomorrowAfterPaise ?? 0)}
-                </p>
-              </Notice>
-            )}
-            <InlineError error={err} />
-            {tonightCard}
-            {rows}
-            {bankLines}
-            {history}
-            <p className="small muted">{t('ak.verifiedBy')}</p>
-            <p className="small muted">{t('ak.manualLine')}</p>
+            <div className="ak-layout">
+              <div className="ak-main">
+                {summary}
+                {!tonight && <AILine runId={runId} decision="ak-release" version={`${S.confirmedPaise}-${S.attention.map((a) => a.display).join('')}-${v.groups.length}`} />}
+                {tonight && confirmedRelease && (
+                  <Notice
+                    tone="ok"
+                    title={t('ak.releasedTitle', {
+                      amount: inr(confirmedRelease.amountPaise),
+                    })}
+                  >
+                    <p>
+                      {t('ak.tomorrowFrom', {
+                        name: confirmedRelease.platformName,
+                      })}
+                      : {inr(confirmedRelease.platformTomorrowAfterPaise ?? 0)} · {t('ak.totalTomorrow')}: {inr(confirmedRelease.totalTomorrowAfterPaise ?? 0)}
+                    </p>
+                  </Notice>
+                )}
+                <InlineError error={err} />
+                {tonightCard}
+                {rows}
+              </div>
+              <aside className="ak-side" aria-label={t('ak.accountsTitle')}>
+                {bankLines}
+                {deliveries}
+                {history}
+                <p className="small muted">{t('ak.verifiedBy')}</p>
+                <p className="small muted">{t('ak.manualLine')}</p>
+              </aside>
+            </div>
           </>
         )}
 
@@ -707,11 +759,13 @@ export function RiderPage() {
             <PageHeading ref={headRef} eyebrow={t('ak.reviewEyebrow')}>
               {t('ak.reviewTitle')}
             </PageHeading>
-            <section className="panel stack">
-              <div className="spread">
-                <span className="label">{t('ak.releasedNow')}</span>
-                <Money paise={q.quote.amountPaise} className="hero-amount" strong />
-              </div>
+            <PaymentSheet
+              merchant={q.quote.platformName}
+              merchantSub={t('ak.reviewFrom', { name: q.quote.platformName })}
+              amountLabel={t('ak.releasedNow')}
+              amountPaise={q.quote.amountPaise}
+              method={{ icon: 'bank', label: q.quote.destination, detail: t('ak.reviewMethod') }}
+            >
               <dl className="kv">
                 <dt>{t('ak.fee')}</dt>
                 <dd>
@@ -740,7 +794,7 @@ export function RiderPage() {
                 </dd>
               </dl>
               <p className="small muted">{t('ak.afterConfirm')}</p>
-            </section>
+            </PaymentSheet>
             <InlineError error={err} />
             <div className="action-bar sticky-mobile">
               <button type="button" className="btn btn-primary btn-block" onClick={confirmRelease} disabled={busy !== null}>
