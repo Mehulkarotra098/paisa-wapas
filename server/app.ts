@@ -77,7 +77,7 @@ export function createApp(opts: AppOptions) {
         taxRecords: 'synthetic samples (local)',
         ai: writer.mode(),
         fixtures: fixtureCheck,
-        externalCalls: 'none',
+        externalCalls: writer.mode().path === 'live' ? 'LLM only (PW_AI=live); canned fallback on failure or after 3 s' : 'none',
         node: process.version,
       };
     }),

@@ -696,6 +696,7 @@ export const en = {
   'console.hFixtures': (p) => `Fixture maths · ${p.n} checks`,
   'console.hRails': 'Mock money rails',
   'console.hAi': 'Explanations: reviewed templates (no AI key needed)',
+  'console.hNetworkAi': 'Only external call: the AI model (PW_AI=live), with canned fallback',
   'console.hNetwork': 'No external calls',
   'console.stageTitle': 'Stage',
   'console.startStage': 'Start the demo',

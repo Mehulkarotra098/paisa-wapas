@@ -682,6 +682,7 @@ export const hi: Messages = {
   'console.hFixtures': (p) => `Fixture hisaab · ${p.n} checks`,
   'console.hRails': 'Mock money rails',
   'console.hAi': 'Samjhaav: reviewed templates (AI key ki zaroorat nahi)',
+  'console.hNetworkAi': 'Sirf bahari call: AI model (PW_AI=live), canned fallback ke saath',
   'console.hNetwork': 'Koi bahari call nahi',
   'console.stageTitle': 'Stage',
   'console.startStage': 'Demo shuru karein',

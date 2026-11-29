@@ -222,10 +222,10 @@ export function ConsolePage() {
                     <Badge tone="info">{t('console.hRails')}</Badge>
                   </li>
                   <li>
-                    <Badge tone="info">{t('console.hAi')}</Badge>
+                    <Badge tone="info">{health.data.ai.label}</Badge>
                   </li>
                   <li>
-                    <Badge tone="ok">{t('console.hNetwork')}</Badge>
+                    <Badge tone={health.data.externalCalls === 'none' ? 'ok' : 'info'}>{health.data.externalCalls === 'none' ? t('console.hNetwork') : t('console.hNetworkAi')}</Badge>
                   </li>
                 </ul>
               ) : health.error ? (
