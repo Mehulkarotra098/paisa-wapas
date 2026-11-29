@@ -91,7 +91,7 @@ export function ConsolePage() {
 
   useEffect(() => {
     if (!L?.rameshRef) return;
-    QRCode.toString(L.rameshRef, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#15251e', light: '#ffffff' } })
+    QRCode.toString(L.rameshRef, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#002E6E', light: '#ffffff' } })
       .then(setQr)
       .catch(() => setQr(''));
   }, [L?.rameshRef]);

@@ -261,8 +261,9 @@ a:hover {
   gap: 6px;
   font-size: 0.78rem;
   font-weight: 600;
-  color: var(--warn-fg);
-  background: var(--warn-bg);
+  /* neutral navy tint: amber is reserved for holds (master §7.2) */
+  color: var(--navy);
+  background: var(--info-bg);
   border-radius: var(--r-chip);
   padding: 4px 10px;
   white-space: nowrap;
@@ -1143,10 +1144,10 @@ ol.stepper svg {
   background: var(--canvas);
 }
 .split .phone-frame {
-  border: 10px solid #15251e;
+  border: 10px solid #10131f;
   border-radius: 34px;
   overflow: hidden;
-  background: #15251e;
+  background: #10131f;
 }
 .split .phone-frame iframe {
   border: 0;
@@ -1875,6 +1876,41 @@ s.money {
 :root[data-palette='b'] .topbar .lang-switch button[aria-pressed='true'] {
   background: #fff;
   color: var(--navy);
+}
+
+/* Brand mark follows the palette so A and B keep exactly three colours (the SVG fills are attributes, CSS wins).
+   A: sky tile, navy rupee. B: white tile on the navy bar; navy tile with a white rupee inside the light app frames. */
+:root[data-palette='a'] .brand svg rect,
+:root[data-palette='a'] .appbar svg rect {
+  fill: #00b9f1;
+}
+:root[data-palette='b'] .brand svg rect {
+  fill: #fff;
+}
+:root[data-palette='b'] .brand svg path:nth-of-type(n + 2) {
+  stroke: var(--gold);
+}
+:root[data-palette='b'] .appbar svg rect {
+  fill: var(--navy);
+}
+:root[data-palette='b'] .appbar svg path:nth-of-type(1) {
+  stroke: #fff;
+}
+:root[data-palette='b'] .appbar svg path:nth-of-type(n + 2) {
+  stroke: var(--gold);
+}
+/* amber is reserved for holds; in A and B the demo label is a neutral navy-tint chip */
+:root[data-palette='a'] .demo-chip,
+:root[data-palette='b'] .demo-chip {
+  background: var(--info-bg);
+  color: var(--navy);
+}
+/* the split-view phone bezel was a green-tinted near-black left from the first theme: neutral in every palette */
+:root[data-palette='a'] .split .phone-frame,
+:root[data-palette='b'] .split .phone-frame,
+:root[data-palette='c'] .split .phone-frame {
+  border-color: #10131f;
+  background: #10131f;
 }
 
 /* ---------- Raksha ---------- */

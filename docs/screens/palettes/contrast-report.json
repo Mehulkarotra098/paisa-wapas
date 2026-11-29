@@ -1,0 +1,392 @@
+{
+  "greenHexesInAppCss": [
+    "#15251e"
+  ],
+  "hexesChecked": 40,
+  "palettes": {
+    "a": [
+      {
+        "size": "390",
+        "screen": "stage-bakipay",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-ak",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-jod",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-result",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout-sunita",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "merchant",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "ak-reversed",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "jod-review",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-390-jod-review.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-bakipay",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-ak",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-jod",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-result",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout-sunita",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "merchant",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "ak-reversed",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "jod-review",
+        "appliedPalette": "a",
+        "file": "docs/screens/palettes/a-1440-jod-review.png",
+        "contrastViolations": []
+      }
+    ],
+    "b": [
+      {
+        "size": "390",
+        "screen": "stage-bakipay",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-ak",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-jod",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-result",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout-sunita",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "merchant",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "ak-reversed",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "jod-review",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-390-jod-review.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-bakipay",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-ak",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-jod",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-result",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout-sunita",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "merchant",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "ak-reversed",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "jod-review",
+        "appliedPalette": "b",
+        "file": "docs/screens/palettes/b-1440-jod-review.png",
+        "contrastViolations": []
+      }
+    ],
+    "c": [
+      {
+        "size": "390",
+        "screen": "stage-bakipay",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-ak",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-jod",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "stage-result",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "checkout-sunita",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "merchant",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "ak-reversed",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "390",
+        "screen": "jod-review",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-390-jod-review.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-bakipay",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-stage-bakipay.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-ak",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-stage-ak.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-jod",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-stage-jod.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "stage-result",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-stage-result.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-checkout.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "checkout-sunita",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-checkout-sunita.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "merchant",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-merchant.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "ak-reversed",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-ak-reversed.png",
+        "contrastViolations": []
+      },
+      {
+        "size": "1440",
+        "screen": "jod-review",
+        "appliedPalette": "c",
+        "file": "docs/screens/palettes/c-1440-jod-review.png",
+        "contrastViolations": []
+      }
+    ]
+  }
+}

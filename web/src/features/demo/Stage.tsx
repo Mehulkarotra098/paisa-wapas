@@ -343,7 +343,7 @@ function ResultCard({ r }: { r: Results | null }) {
                 </>
               ) : (
                 <>
-                  <Badge tone="warn">{t('results.baselinePending')}</Badge>
+                  <Badge tone="neutral">{t('results.baselinePending')}</Badge>
                   <span className="hint" style={{ display: 'block' }}>
                     {t(`stage.result.plan.${x.module}` as Key)}
                   </span>

@@ -102,7 +102,7 @@ export function ResultsPage() {
                             </span>
                           </span>
                         ) : (
-                          <Badge tone="warn">{t('results.baselinePending')}</Badge>
+                          <Badge tone="neutral">{t('results.baselinePending')}</Badge>
                         )}
                       </td>
                       <td data-label={t('results.colChange')}>{b.improvementPct === null ? <span className="muted">—</span> : <strong className="num">{t('results.faster', { pct: b.improvementPct })}</strong>}</td>
