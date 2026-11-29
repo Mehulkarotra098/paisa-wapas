@@ -209,9 +209,9 @@ export function fyLabel(fy: string) {
 export function assertSupportedYear(fy: string) {
   if (fy === SUPPORTED_FY) return;
   if (fy === 'TY2026-27') {
-    throw new AppError('UNSUPPORTED_YEAR', 422, 'Income from April 2026 uses the new Act and Tax Year terms. This demo only prepares FY 2025–26 (AY 2026–27).');
+    throw new AppError('UNSUPPORTED_YEAR', 422, 'Income from April 2026 uses the new Act and Tax Year terms. JOD prepares FY 2025–26 (AY 2026–27) for now.');
   }
-  throw new AppError('UNSUPPORTED_YEAR', 422, 'This demo only prepares FY 2025–26 (AY 2026–27) from its sample records.');
+  throw new AppError('UNSUPPORTED_YEAR', 422, 'JOD prepares FY 2025–26 (AY 2026–27) for now.');
 }
 
 export function newCase(id: string, fy: string, at: string): TaxCase {
@@ -357,7 +357,7 @@ export function caseStatus(s: JodState, c: TaxCase): CaseStatus {
 export function buildDraft(s: JodState, c: TaxCase, version: number, at: string): Draft {
   const r = reconcile(s, c);
   if (r.profileIssues.length) {
-    throw new AppError('NEEDS_TAX_REVIEW', 422, 'This profile is outside the supported demo case. A tax practitioner should review it.', false, {
+    throw new AppError('NEEDS_TAX_REVIEW', 422, 'This profile is outside what JOD supports today. A tax practitioner should review it.', false, {
       reasons: r.profileIssues,
     });
   }
@@ -385,7 +385,7 @@ export function buildDraft(s: JodState, c: TaxCase, version: number, at: string)
     caseVersion: c.version,
     ruleVersion: RULE_VERSION,
     createdAt: at,
-    form: 'ITR-4 · Section 44AD (demo)',
+    form: 'ITR-4 · Section 44AD',
     grossPaise: gross,
     statementGrossPaise: r.statementGrossPaise,
     incentivePaise: incentive,
@@ -417,7 +417,7 @@ export function preview(s: JodState, c: TaxCase) {
         ? r.statementGrossPaise
         : null;
   return {
-    form: 'ITR-4 · Section 44AD (demo)',
+    form: 'ITR-4 · Section 44AD',
     grossPaise: gross,
     presumptivePaise: gross === null ? null : percentOfPaise(gross, PRESUMPTIVE_PCT_DIGITAL),
     illustrativeTaxPaise: 0,

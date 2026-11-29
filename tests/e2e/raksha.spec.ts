@@ -4,7 +4,7 @@ import { api, freshStage, shot } from './fixtures';
 /** JOD up to the demo e-verification, through the real screens. */
 async function jodToVerified(page: Page, runId: string, mismatch: boolean) {
   await page.goto(`/jod?run=${runId}`);
-  await page.getByRole('button', { name: 'Use sample records' }).click();
+  await page.getByRole('button', { name: 'Use connected records' }).click();
   await expect(page.getByRole('heading', { name: 'Review your records' })).toBeVisible();
   await page.getByRole('button', { name: 'Separate income' }).click();
   await page.getByRole('button', { name: 'Review & file — ₹99' }).click();
@@ -13,7 +13,7 @@ async function jodToVerified(page: Page, runId: string, mismatch: boolean) {
   if (mismatch) await page.getByRole('checkbox', { name: /Keep the ₹2,400 as a follow-up task/ }).check();
   await page.getByRole('button', { name: 'Approve draft' }).click();
   await expect(page.getByRole('heading', { name: 'Review-ready draft' })).toBeVisible();
-  await page.getByRole('button', { name: 'Submit & e-verify (demo)' }).click();
+  await page.getByRole('button', { name: 'Practice submit & e-verify' }).click();
   await expect(page.getByRole('heading', { name: 'Review-ready draft done' })).toBeVisible();
 }
 
@@ -28,7 +28,7 @@ test.describe('Raksha (the refund becomes cover)', () => {
     const card = page.locator('.raksha-card');
     await expect(card).toContainText('Refund aane par — poora bank mein rakhein, ya ₹999 se Ammi ke liye ₹10 lakh ka accident cover lein. Baaki ₹2,961 bank mein.');
     await expect(card).toContainText('When the refund arrives: keep it all in your bank, or turn ₹999 of it into a ₹10 lakh accident cover for Ammi. The rest, ₹2,961, goes to your bank.');
-    await expect(card).toContainText('Demo insurer — not real');
+    await expect(card).toContainText('Test cover · not a real policy');
     await expect(card).toContainText('₹999 and ₹499 are pricing hypotheses based on published tiers, not quotes. No partnership exists.');
     await expect(card).toContainText('Nominee: Ammi (mother)');
     await shot(page, info, 'raksha-offer', true);
@@ -38,7 +38,7 @@ test.describe('Raksha (the refund becomes cover)', () => {
     await expect(card).toContainText('₹999 from the refund');
     await expect(card).toContainText('In a real product the premium is taken only when the refund is paid');
     await card.getByRole('button', { name: 'Confirm' }).click();
-    await expect(card).toContainText('₹10 lakh cover active for Ammi (demo).');
+    await expect(card).toContainText('₹10 lakh test cover active for Ammi.');
     await expect(card).toContainText('₹2,961 lands in your bank if the refund is approved.');
     await shot(page, info, 'raksha-covered', true);
     const v = await api(context, 'GET', `/runs/${run('jod-normal')}/jod`);
@@ -54,7 +54,7 @@ test.describe('Raksha (the refund becomes cover)', () => {
     await expect(card).toContainText('₹1,560 verified abhi — aaj ₹499 mein ₹5 lakh ka cover shuru karein; ₹2,400 aane par ₹10 lakh tak upgrade.');
     await card.getByRole('button', { name: 'Protect Ammi — ₹499' }).click();
     await card.getByRole('button', { name: 'Confirm' }).click();
-    await expect(card).toContainText('₹5 lakh cover active for Ammi (demo).');
+    await expect(card).toContainText('₹5 lakh test cover active for Ammi.');
     await expect(card).toContainText('₹1,061 lands in your bank if the refund is approved.');
     await expect(card).toContainText('Upgrade queued');
     await expect(card).toContainText('Upgrade queued: ₹10 lakh when the ₹2,400 is confirmed and claimed — ₹500 more from that refund, ₹1,900 more to your bank (total ₹2,961).');

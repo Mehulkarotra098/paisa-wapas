@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ApiError, get, post } from '../../lib/api';
+import { ApiError, get, newKey, post } from '../../lib/api';
 import { useCountUp, useFocusHeading, useResource, useRunStream } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
-import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtDate, fmtTime, inr } from '../../components/ui';
-import type { MerchantView, Payment } from './types';
-import type { Key } from '../../locales/en';
+import { AppShell, Badge, ErrorState, Icon, InlineError, Loading, Money, Notice, PageHeading, Sheet, fmtTime, inr } from '../../components/ui';
+import type { CashReport, MerchantView, Payment } from './types';
+import { CashCard, NoticeList, ShopDecision } from './cash';
+import { CustomerBook } from './CustomerBook';
 import { AILine } from '../../components/ailine';
 import { spokenINR } from '../../../../shared/money';
 
@@ -34,7 +35,7 @@ function playChime() {
 export function MerchantPage() {
   const [sp] = useSearchParams();
   const runId = sp.get('run') ?? '';
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const res = useResource(() => get<MerchantView>(`/runs/${runId}/bakipay/merchant`), [runId]);
   const collected = useCountUp(res.data?.summary.collectedTodayPaise ?? 0);
   useRunStream(runId, res.reload);
@@ -42,7 +43,9 @@ export function MerchantPage() {
   const [sound, setSound] = useState(false);
   const [announce, setAnnounce] = useState<string | null>(null);
   const lastCount = useRef<number | null>(null);
-  const [rejecting, setRejecting] = useState<{ kind: 'dispute' | 'payment'; id: string } | null>(null);
+  const [rejecting, setRejecting] = useState<{ kind: 'payment' | 'dispute' | 'decline'; id: string } | null>(null);
+  const [cashAnnounce, setCashAnnounce] = useState<string | null>(null);
+  const seenCash = useRef<Set<string> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const m = res.data;
@@ -66,6 +69,20 @@ export function MerchantPage() {
       }
     }
     lastCount.current = n;
+  }, [m, sound, t]);
+
+  useEffect(() => {
+    if (!m) return;
+    const ids = m.cashQueue.map((r) => r.id);
+    if (seenCash.current) {
+      const fresh = m.cashQueue.filter((r) => r.status === 'PENDING' && !seenCash.current!.has(r.id));
+      const latest = fresh[fresh.length - 1];
+      if (latest) {
+        setCashAnnounce(t('cash.newReport', { name: latest.customerName, amount: inr(latest.amountPaise), time: latest.handoverLabel }));
+        if (sound) playChime();
+      }
+    }
+    seenCash.current = new Set([...(seenCash.current ?? []), ...ids]);
   }, [m, sound, t]);
 
   const act = async (id: string, fn: () => Promise<unknown>) => {
@@ -105,7 +122,7 @@ export function MerchantPage() {
     );
   }
 
-  const openDisputes = m.disputes.filter((d) => d.status === 'OPEN');
+  const queueCount = m.cashQueue.length + m.approvals.length;
   return (
     <AppShell module="BakiPay" persona={t('merchant.persona')}>
       <div className="page stack">
@@ -114,6 +131,11 @@ export function MerchantPage() {
         </PageHeading>
 
         <div aria-live="polite" className="stack-sm">
+          {cashAnnounce && (
+            <p className="cash-new">
+              <Icon name="info" size={20} /> {cashAnnounce}
+            </p>
+          )}
           {announce && (
             <Notice tone="ok" icon="speaker" title={t('merchant.soundboxLine', { text: announce })}>
               <p className="small">{sound ? t('merchant.announceSound') : t('merchant.announceText')}</p>
@@ -140,12 +162,21 @@ export function MerchantPage() {
               <Money paise={m.summary.todaysPurchasesPaidPaise} />
             </div>
             <div className="kpi">
+              <span className="small muted">{t('cash.kpiAwaiting')}</span>
+              <Money paise={m.summary.cashAwaitingPaise} />
+              <span className="small muted">{t('cash.kpiAwaitingN', { n: m.summary.cashAwaitingCount })}</span>
+            </div>
+            <div className="kpi">
+              <span className="small muted">{t('cash.kpiConfirmed')}</span>
+              <Money paise={m.summary.cashConfirmedPaise} />
+            </div>
+            <div className="kpi">
               <span className="small muted">{t('merchant.balance')}</span>
               <Money paise={m.merchant.balancePaise} />
-              <span className="small muted">{t('common.simulatedShort')}</span>
+              <span className="small muted">{t('baki.testShort')}</span>
             </div>
           </div>
-          {m.summary.correctionsPaise > 0 && <p className="small muted">{t('merchant.correctionsNote', { amount: inr(m.summary.correctionsPaise) })}</p>}
+          {(m.summary.cashConfirmedPaise > 0 || m.summary.cashAwaitingPaise > 0) && <p className="small muted">{t('cash.kpiNote')}</p>}
           <label className="check small" style={{ marginTop: 4 }}>
             <input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />
             <span>{t('merchant.soundToggle')}</span>
@@ -156,97 +187,36 @@ export function MerchantPage() {
 
         <div className="layout-main-rail">
           <div className="stack">
-            <section className="panel stack-sm" aria-labelledby="cust-h">
-              <div className="panel-title">
-                <h2 id="cust-h">{t('merchant.pending')}</h2>
-                <span className="small muted">{t('merchant.pendingSort')}</span>
-              </div>
-              <table className="data stackable">
-                <caption className="sr-only">{t('merchant.pending')}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('merchant.colCustomer')}</th>
-                    <th scope="col" className="r">
-                      {t('merchant.colBaki')}
-                    </th>
-                    <th scope="col">{t('merchant.colPayer')}</th>
-                    <th scope="col">{t('merchant.colLastPaid')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {m.customers.map((c) => (
-                    <tr key={c.id}>
-                      <td className="cell-head" data-label={t('merchant.colCustomer')}>
-                        {c.name}
-                        {c.openCurrentPaise > 0 && (
-                          <span className="hint" style={{ display: 'block', fontWeight: 400 }}>
-                            {t('merchant.todayOpen', { amount: inr(c.openCurrentPaise) })}
-                          </span>
-                        )}
-                      </td>
-                      <td className="r" data-label={t('merchant.colBaki')}>
-                        <Money paise={c.openOldPaise} strong />
-                        {c.disputed && (
-                          <span style={{ display: 'block' }}>
-                            <Badge tone="warn">{t('status.held')}</Badge>
-                          </span>
-                        )}
-                      </td>
-                      <td data-label={t('merchant.colPayer')}>
-                        <Badge tone={c.payerType === 'FULL' ? 'ok' : c.payerType === 'PARTS' ? 'warn' : 'bad'} icon={c.payerType === 'FULL' ? 'checkCircle' : c.payerType === 'PARTS' ? 'pause' : 'xCircle'}>
-                          {t(`merchant.payer.${c.payerType}` as Key)}
-                        </Badge>
-                      </td>
-                      <td className="num" data-label={t('merchant.colLastPaid')}>
-                        {fmtDate(c.lastPaid, locale)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="small muted">{t('merchant.thresholdNote', { threshold: inr(m.thresholdPaise) })}</p>
-            </section>
-
             <section className="panel stack" aria-labelledby="queue-h">
               <div className="panel-title">
                 <h2 id="queue-h">{t('merchant.needsReview')}</h2>
-                <Badge tone={openDisputes.length + m.approvals.length ? 'warn' : 'ok'}>{t('merchant.openN', { n: openDisputes.length + m.approvals.length })}</Badge>
+                <Badge tone={queueCount ? 'warn' : 'ok'}>{t('merchant.openN', { n: queueCount })}</Badge>
               </div>
-              {openDisputes.length + m.approvals.length === 0 && <p className="muted">{t('merchant.nothingToReview')}</p>}
-              {openDisputes.map((d) => (
-                <article key={d.id} className="panel panel-tight stack-sm" aria-label={t('merchant.cashClaimFrom', { name: d.customerName ?? '' })}>
-                  <div className="spread">
-                    <h3>{t('merchant.cashClaimFrom', { name: d.customerName ?? '' })}</h3>
-                    <Badge tone="warn">{t('status.underReview')}</Badge>
-                  </div>
-                  <p>{t('merchant.cashClaimBody', { amount: inr(d.amountPaise), date: d.claimedDate || t('merchant.noDate') })}</p>
-                  {d.note && <p className="small muted">“{d.note}”</p>}
-                  <AILine runId={runId} decision="baki-dispute" aiRef={d.id} lang="hi-Latn" />
-                  <dl className="kv">
-                    <dt>{t('merchant.oldBefore')}</dt>
+              {queueCount === 0 && <p className="muted">{t('merchant.nothingToReview')}</p>}
+              {m.cashQueue.map((r) => (
+                <CashCard key={r.id} r={r} side="shop" headingLevel={3} title={r.submittedBy.role === 'cashier' ? t('cash.recordedTitle', { name: r.customerName }) : t('cash.queueTitle', { name: r.customerName })}>
+                  {r.note && <p className="small muted">“{r.note}”</p>}
+                  <dl className="cash-meta">
+                    <dt>{t('cash.oldNow')}</dt>
                     <dd>
-                      <Money paise={d.oldBeforePaise} />
+                      <Money paise={r.oldBeforePaise} />
                     </dd>
-                    <dt>{t('merchant.oldAfterIfConfirmed')}</dt>
+                    <dt>{t('cash.oldIfConfirmed')}</dt>
                     <dd>
-                      <Money paise={d.oldAfterIfConfirmedPaise ?? d.oldBeforePaise - d.amountPaise} />
+                      <Money paise={r.oldBeforePaise - (r.allocations.find((a) => a.kind === 'OLD_DUES')?.amountPaise ?? 0)} strong />
                     </dd>
                   </dl>
-                  <p className="small muted">{t('merchant.cashNotCollection')}</p>
-                  <div className="row">
-                    <button type="button" className="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => act(d.id, () => post(`/runs/${runId}/bakipay/disputes/${d.id}/review`, { decision: 'confirm' }))}>
-                      {t('merchant.yesReceived', { amount: inr(d.amountPaise) })}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm"
-                      disabled={busy !== null}
-                      onClick={() => act(d.id, () => post(`/runs/${runId}/bakipay/disputes/${d.id}/review`, { decision: 'reject', reason: t('merchant.notReceivedReason') }))}
-                    >
-                      {t('merchant.notReceived')}
-                    </button>
-                  </div>
-                </article>
+                  <p className="small muted">
+                    <Icon name="clock" size={14} />{' '}
+                    {r.nextReminderLabel
+                      ? r.remindersSent
+                        ? t('cash.remindersSome', { n: r.remindersSent, next: r.nextReminderLabel })
+                        : t('cash.remindersNone', { next: r.nextReminderLabel })
+                      : t('cash.remindersStopped', { n: r.remindersSent })}
+                  </p>
+                  <AILine runId={runId} decision="baki-dispute" aiRef={r.id} lang="hi-Latn" />
+                  <ShopDecision runId={runId} r={r} as="merchant" onDone={() => void res.reload()} onAskReason={(kind, x: CashReport) => setRejecting({ kind, id: x.id })} />
+                </CashCard>
               ))}
               {m.approvals.map((p) => (
                 <article key={p.id} className="panel panel-tight stack-sm" aria-label={t('merchant.approvalFrom', { name: p.customerName })}>
@@ -270,6 +240,12 @@ export function MerchantPage() {
                 </article>
               ))}
             </section>
+
+            <CustomerBook
+              runId={runId}
+              refreshKey={`${m.summary.receiptCount}-${m.summary.cashConfirmedPaise}-${m.summary.cashAwaitingPaise}-${m.cashQueue.map((r) => r.status).join('')}`}
+              footer={t('merchant.thresholdNote', { threshold: inr(m.thresholdPaise) })}
+            />
 
             <section className="panel stack" aria-labelledby="rc-h">
               <h2 id="rc-h">{t('merchant.receipts')}</h2>
@@ -338,22 +314,19 @@ export function MerchantPage() {
           </div>
 
           <aside className="stack rail-sticky" aria-label={t('merchant.sideAria')}>
-            {m.corrections.length > 0 && (
-              <section className="panel panel-evidence stack-sm" aria-labelledby="corr-h">
-                <h2 id="corr-h">{t('merchant.corrections')}</h2>
-                {m.corrections.map((c) => (
-                  <p key={c.id} className="small">
-                    <strong>{c.customerName}</strong> · {t('merchant.correctionLine', { amount: inr(c.amountPaise), before: inr(c.oldBeforePaise), after: inr(c.oldAfterPaise) })}
-                  </p>
+            <section className="panel stack-sm" aria-labelledby="inbox-h">
+              <h2 id="inbox-h">{t('cash.inbox')}</h2>
+              {m.clock.offsetMs > 0 && <p className="small muted">{t('cash.clockAhead', { now: m.clock.nowLabel })}</p>}
+              <NoticeList items={m.notifications} empty={t('cash.inboxEmpty')} />
+            </section>
+            {m.cashHistory.length > 0 && (
+              <section className="panel panel-evidence stack-sm" aria-labelledby="cash-hist-h">
+                <h2 id="cash-hist-h">{t('cash.history')}</h2>
+                {m.cashHistory.map((r) => (
+                  <CashCard key={r.id} r={r} side="shop" headingLevel={3} title={t('cash.queueTitle', { name: r.customerName })} />
                 ))}
-                <p className="small muted">{t('merchant.correctionsAudit')}</p>
               </section>
             )}
-            {m.disputes.filter((d) => d.status === 'REJECTED').map((d) => (
-              <Notice key={d.id} tone="warn" title={t('merchant.rejectedClaim', { name: d.customerName ?? '' })}>
-                <p className="small">{d.reason}</p>
-              </Notice>
-            ))}
           </aside>
         </div>
       </div>
@@ -362,8 +335,8 @@ export function MerchantPage() {
         onClose={() => setRejecting(null)}
         onSubmit={async (reason) => {
           if (!rejecting) return;
-          const path = rejecting.kind === 'dispute' ? `/runs/${runId}/bakipay/disputes/${rejecting.id}/review` : `/runs/${runId}/bakipay/payments/${rejecting.id}/merchant-review`;
-          await post(path, { decision: rejecting.kind === 'dispute' ? 'reject' : 'reject', reason });
+          if (rejecting.kind === 'payment') await post(`/runs/${runId}/bakipay/payments/${rejecting.id}/merchant-review`, { decision: 'reject', reason });
+          else await post(`/runs/${runId}/bakipay/cash-reports/${rejecting.id}/decision`, { decision: rejecting.kind, reason, as: 'merchant', idempotencyKey: newKey('dec') });
           await res.reload();
         }}
       />
@@ -396,13 +369,13 @@ function PaymentBadge({ p }: { p: Payment }) {
   return <Badge tone="warn">{t('status.underReview')}</Badge>;
 }
 
-function RejectSheet({ target, onClose, onSubmit }: { target: { kind: string; id: string } | null; onClose: () => void; onSubmit: (reason: string) => Promise<void> }) {
+function RejectSheet({ target, onClose, onSubmit }: { target: { kind: 'payment' | 'dispute' | 'decline'; id: string } | null; onClose: () => void; onSubmit: (reason: string) => Promise<void> }) {
   const { t } = useI18n();
   const [reason, setReason] = useState('');
   const [err, setErr] = useState<ApiError | null>(null);
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   return (
-    <Sheet open={target !== null} onClose={onClose} title={t('merchant.rejectTitle')} id="reject">
+    <Sheet open={target !== null} onClose={onClose} title={target?.kind === 'dispute' ? t('cash.disputeTitle') : target?.kind === 'decline' ? t('cash.declineTitle') : t('merchant.rejectTitle')} id="reject">
       <form
         className="stack"
         noValidate
@@ -422,16 +395,16 @@ function RejectSheet({ target, onClose, onSubmit }: { target: { kind: string; id
         }}
       >
         <div className="field">
-          <label htmlFor="reason">{t('merchant.rejectReason')}</label>
+          <label htmlFor="reason">{target?.kind === 'payment' || !target ? t('merchant.rejectReason') : t('cash.reasonLabel')}</label>
           <textarea id="reason" className="input" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={140} aria-invalid={fieldErr ? true : undefined} aria-describedby="reason-err" />
           <span id="reason-err" className="field-error" aria-live="polite">
             {fieldErr}
           </span>
         </div>
-        <p className="small muted">{t('merchant.rejectHint')}</p>
+        <p className="small muted">{target?.kind === 'dispute' ? t('cash.disputeHint') : target?.kind === 'decline' ? t('cash.declineHint') : t('merchant.rejectHint')}</p>
         <InlineError error={err} />
         <button type="submit" className="btn btn-danger btn-block">
-          <Icon name="x" size={18} /> {t('merchant.rejectSubmit')}
+          <Icon name="x" size={18} /> {target?.kind === 'dispute' ? t('cash.disputeCta') : target?.kind === 'decline' ? t('cash.declineCta') : t('merchant.rejectSubmit')}
         </button>
       </form>
     </Sheet>

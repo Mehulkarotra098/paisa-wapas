@@ -2,7 +2,7 @@
   "name": "paisa-wapas",
   "version": "0.1.0",
   "private": true,
-  "description": "Paisa Wapas \u2014 Team Akshar's Track 2 hackathon prototype: BakiPay, AajKiKamai and JOD on synthetic data.",
+  "description": "Paisa Wapas — Team Akshar's Track 2 hackathon prototype: BakiPay, AajKiKamai and JOD on synthetic data.",
   "type": "module",
   "engines": {
     "node": ">=22.13.0"
@@ -48,6 +48,7 @@
     "eslint": "9.39.5",
     "eslint-plugin-react-hooks": "5.2.0",
     "globals": "15.15.0",
+    "jsqr": "1.4.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0",

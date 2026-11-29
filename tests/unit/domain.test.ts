@@ -2,10 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { formatINR, parseWholeRupees, rs, wholeRupeePercentFloor, spokenINR } from '../../shared/money';
 import {
   allocate,
+  allocateCash,
   applyAllocations,
-  applyCashCorrection,
+  balanceOf,
+  checkInvariants,
   merchantSummary,
   openOld,
+  reminderDueAt,
+  syncReminders,
+  unreservedCustomer,
+  type CashReport,
   requiresMerchantApproval,
   seedBakiPay,
   suggest,
@@ -29,6 +35,7 @@ import {
   type AkState,
   type Release,
 } from '../../server/domain/aajkikamai';
+import { fmtIST, istDate, parseISTLocal } from '../../shared/time';
 import { buildDraft, caseStatus, newCase, preview, reconcile, seedJod, assertSupportedYear } from '../../server/domain/jod';
 
 const refs = { ramesh: 'r', sunita: 's', anil: 'a', kavita: 'k', amit: 'm' };
@@ -105,16 +112,35 @@ describe('BakiPay fixture arithmetic', () => {
     expect(a.remainingOldPaise).toBe(rs(940));
   });
 
-  it('BK-03/04 Sunita: correction ₹1,150 → ₹650, then ₹500 = ₹180 today + ₹320 old, leaving ₹330', () => {
+  it('BK-03/04 Sunita: ₹500 cash handed over Tuesday → confirmed ₹1,150 → ₹650, then ₹500 = ₹180 today + ₹320 old, leaving ₹330', () => {
     const s = seedBakiPay(refs);
     pay(s, 'ramesh', 'FULL');
     const sunita = s.customers.sunita;
     expect(openOld(sunita)).toBe(rs(1150));
-    expect(() => allocate(sunita, 'FULL', undefined, true)).toThrow(/checked by the shop/);
-    expect(allocate(sunita, 'TODAY', undefined, true).amountPaise).toBe(rs(180));
-    applyCashCorrection(sunita, rs(500));
-    s.corrections.push({ id: 'c', disputeId: 'd', customerId: 'sunita', amountPaise: rs(500), oldBeforePaise: rs(1150), oldAfterPaise: rs(650), items: [], at: '' });
+    // Tuesday's cash can only clear lines that existed on Tuesday: old dues oldest first, not today's bill
+    const handoverAt = parseISTLocal('2026-11-24T18:40')!;
+    const cash = allocateCash(unreservedCustomer(s, sunita), rs(500), handoverAt);
+    expect(cash.items.map((i) => [i.itemId, i.amountPaise])).toEqual([
+      ['S-OLD-1', rs(450)],
+      ['S-OLD-2', rs(50)],
+    ]);
+    const r: CashReport = {
+      id: 'DEMO-CASH-001', customerId: 'sunita', amountPaise: rs(500), allocations: cash.allocations, items: cash.items,
+      handoverAt, handoverSource: 'ENTERED', submittedAt: '2026-11-29T10:00:00.000Z',
+      submittedBy: { role: 'customer', persona: 'customer:sunita', name: 'Sunita' }, note: '', status: 'PENDING', decisions: [], reminders: [],
+      currentBeforePaise: rs(180), oldBeforePaise: rs(1150),
+    };
+    s.cashReports[r.id] = r;
+    // waiting cash does not reduce Due now, and the reserved lines can't be paid twice
+    expect(balanceOf(s, 'sunita')).toMatchObject({ dueNowPaise: rs(1330), cashAwaitingPaise: rs(500), leftIfConfirmedPaise: rs(830) });
+    expect(() => allocate(unreservedCustomer(s, sunita), 'FULL', undefined, true)).toThrow(/waiting for the shop/);
+    expect(allocate(unreservedCustomer(s, sunita), 'TODAY', undefined, true).amountPaise).toBe(rs(180));
+    expect(() => allocateCash(unreservedCustomer(s, sunita), rs(700), handoverAt)).toThrow(/more than was owed/);
+    applyAllocations(sunita, r.items);
+    r.status = 'CONFIRMED';
+    r.receiptId = r.id;
     expect(openOld(sunita)).toBe(rs(650));
+    expect(balanceOf(s, 'sunita')).toMatchObject({ dueNowPaise: rs(830), cashAwaitingPaise: 0 });
     const a = allocate(sunita, 'PARTIAL', rs(500), false);
     expect(a.allocations).toEqual([
       { kind: 'CURRENT_BILL', amountPaise: rs(180) },
@@ -126,7 +152,43 @@ describe('BakiPay fixture arithmetic', () => {
     expect(m.collectedTodayPaise).toBe(rs(1740));
     expect(m.oldDuesRecoveredPaise).toBe(rs(1260));
     expect(m.todaysPurchasesPaidPaise).toBe(rs(480));
-    expect(m.correctionsPaise).toBe(rs(500));
+    expect(m.cashConfirmedPaise).toBe(rs(500));
+    expect(m.cashAwaitingPaise).toBe(0);
+    expect(checkInvariants(s)).toEqual([]);
+  });
+
+  it('cash reminders: 30 min, 2 h, then daily; each sent once; stop once the shop acts', () => {
+    const s = seedBakiPay(refs);
+    const sub = '2026-11-29T10:00:00.000Z';
+    expect(reminderDueAt(sub, 0)).toBe('2026-11-29T10:30:00.000Z');
+    expect(reminderDueAt(sub, 1)).toBe('2026-11-29T12:00:00.000Z');
+    expect(reminderDueAt(sub, 2)).toBe('2026-11-30T10:00:00.000Z');
+    expect(reminderDueAt(sub, 3)).toBe('2026-12-01T10:00:00.000Z');
+    const cash = allocateCash(unreservedCustomer(s, s.customers.ramesh), rs(300), sub);
+    s.cashReports.X = {
+      id: 'X', customerId: 'ramesh', amountPaise: rs(300), allocations: cash.allocations, items: cash.items, handoverAt: sub, handoverSource: 'SERVER_TIME',
+      submittedAt: sub, submittedBy: { role: 'customer', persona: 'customer:ramesh', name: 'Ramesh' }, note: '', status: 'PENDING', decisions: [], reminders: [],
+      currentBeforePaise: rs(300), oldBeforePaise: rs(940),
+    };
+    let n = 0;
+    const id = () => `N${++n}`;
+    const at = (iso: string) => Date.parse(iso);
+    expect(syncReminders(s, at('2026-11-29T10:29:00.000Z'), id)).toBe(false);
+    expect(syncReminders(s, at('2026-11-29T10:31:00.000Z'), id)).toBe(true);
+    expect(syncReminders(s, at('2026-11-29T10:31:00.000Z'), id)).toBe(false); // same moment again: nothing new
+    expect(syncReminders(s, at('2026-11-30T10:01:00.000Z'), id)).toBe(true); // 2 h and day-1 both due: recorded, announced once
+    expect(s.cashReports.X.reminders.map((r) => [r.index, Boolean(r.superseded)])).toEqual([[0, false], [1, true], [2, false]]);
+    expect(s.notifications.map((x) => x.reminderIndex)).toEqual([0, 2]);
+    s.cashReports.X.status = 'DISPUTED';
+    expect(syncReminders(s, at('2026-12-05T10:00:00.000Z'), id)).toBe(false);
+  });
+
+  it('IST labels and parsing', () => {
+    expect(fmtIST('2026-11-24T13:10:00.000Z')).toBe('Tue, 24 Nov 2026, 6:40 pm IST');
+    expect(fmtIST('2026-11-28T19:05:00.000Z')).toBe('Sun, 29 Nov 2026, 12:35 am IST');
+    expect(parseISTLocal('2026-11-24T18:40')).toBe('2026-11-24T13:10:00.000Z');
+    expect(parseISTLocal('2026-11-31T10:00')).toBeNull();
+    expect(istDate('2026-11-28T19:05:00.000Z')).toBe('2026-11-29');
   });
 
   it('BK-05 threshold is strictly above ₹2,000', () => {
@@ -142,7 +204,8 @@ describe('BakiPay fixture arithmetic', () => {
     expect(suggest(s.customers.ramesh, false, false)).toEqual({ choice: 'FULL', amountPaise: rs(1240), reasonCode: 'SUGGEST_FULL_HABIT' });
     expect(suggest(s.customers.sunita, false, false)).toEqual({ choice: 'PARTIAL', amountPaise: rs(500), reasonCode: 'SUGGEST_PART' });
     expect(suggest(s.customers.sunita, true, false)).toEqual({ choice: 'TODAY', amountPaise: rs(180), reasonCode: 'SUGGEST_TODAY_WHILE_HELD' });
-    applyCashCorrection(s.customers.sunita, rs(500));
+    const cash = allocateCash(s.customers.sunita, rs(500), parseISTLocal('2026-11-24T18:40')!);
+    applyAllocations(s.customers.sunita, cash.items);
     expect(suggest(s.customers.sunita, false, true)).toEqual({ choice: 'PARTIAL', amountPaise: rs(500), reasonCode: 'SUGGEST_PART_AFTER_CORRECTION' });
     expect(suggest(s.customers.amit, false, false)).toEqual({ choice: 'TODAY', amountPaise: rs(150), reasonCode: 'SUGGEST_TODAY_STOP_CREDIT' });
   });
@@ -313,7 +376,7 @@ describe('JOD fixture arithmetic', () => {
     expect(d.presumptiveIncomePaise).toBe(rs(43920));
     expect(d.illustrativeTaxPaise).toBe(0);
     expect(d.estimatedRefundPaise).toBe(rs(3960));
-    expect(d.form).toBe('ITR-4 · Section 44AD (demo)');
+    expect(d.form).toBe('ITR-4 · Section 44AD');
   });
 
   it('preview: estimate ₹3,960 either way; gross ₹7,32,000 / ₹7,20,000 by choice; none for review cases', () => {

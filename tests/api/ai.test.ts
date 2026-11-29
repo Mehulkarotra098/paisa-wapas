@@ -18,8 +18,8 @@ describe('AI lines endpoint (canned mode, no key)', () => {
     expect(r.body).toMatchObject({ path: 'canned', reason: 'disabled', line: 'Ramesh ji, aap hamesha poora clear karte ho — ₹1,240 ek saath kar dein?' });
     const s = await p.c.post<Any>(`/runs/${run}/ai/line`, { decision: 'baki-suggest', ref: refs.sunita });
     expect(s.body.line).toBe('₹500 abhi, baaki baad mein?');
-    const d = await p.c.post<Any>(`/runs/${run}/bakipay/disputes`, { checkoutRef: refs.sunita, amountPaise: 50000, claimedDate: 'Tuesday', note: 'cash' });
-    const line = await p.c.post<Any>(`/runs/${run}/ai/line`, { decision: 'baki-dispute', ref: d.body.dispute.id });
+    const d = await p.c.post<Any>(`/runs/${run}/bakipay/cash-reports`, { checkoutRef: refs.sunita, amountPaise: 50000, handoverAt: '2026-11-24T18:40', idempotencyKey: key('cash') });
+    const line = await p.c.post<Any>(`/runs/${run}/ai/line`, { decision: 'baki-dispute', ref: d.body.report.id });
     expect(line.body.line).toBe('12 Nov: atta ₹450, 15 Nov: dal ₹320, 18 Nov: tel ₹380 — total ₹1,150.');
   });
 

@@ -1,25 +1,36 @@
-/* Paisa Wapas — LOCKED 3-colour theme (CLAUDE-UI-PROMPT.md):
-   navy = structure, orange = action, gold = money / success. No green.
-   Text-on-colour shades are darker steps of the same hues so every pairing meets WCAG AA. */
+/* Paisa Wapas — one locked theme, Navy + Gold (Mehul, 29 Nov): navy is the primary and every action,
+   gold is the accent for money, success and highlights. No other hue except the amber/red status colours.
+   Text-on-colour shades are darker steps of the same hues so every pairing meets WCAG AA.
+   The --orange* names are kept as aliases for the action colour so older module rules keep working; they are navy now. */
 :root {
   --navy: #002e6e;
-  --orange: #f97316;
-  --orange-pressed: #ea580c;
-  --orange-tint: #fff1e6;
-  --orange-text: #b8430b;
+  --navy-pressed: #01224f;
+  --navy-tint: #eef2f8;
   --gold: #c9a227;
+  --gold-bright: #e2bd45;
   --gold-text: #6f560c;
   --gold-tint: #fbf4dc;
 
-  --canvas: #faf7f0;
+  --action: var(--navy);
+  --action-pressed: var(--navy-pressed);
+  --action-tint: var(--navy-tint);
+  --accent: var(--gold);
+  --accent-text: var(--gold-text);
+  --accent-tint: var(--gold-tint);
+  --orange: var(--action);
+  --orange-pressed: var(--action-pressed);
+  --orange-tint: var(--action-tint);
+  --orange-text: var(--navy);
+
+  --canvas: #f4f7fb;
   --surface: #ffffff;
-  --text: #1a1a2e;
-  --text-2: #5f6673;
-  --primary: var(--orange);
-  --primary-hover: var(--orange-pressed);
-  --on-primary: var(--navy);
-  --evidence: #f4f0e7;
-  --divider: #ede6d6;
+  --text: #14213d;
+  --text-2: #5a6678;
+  --primary: var(--navy);
+  --primary-hover: var(--navy-pressed);
+  --on-primary: #ffffff;
+  --evidence: #eef2f8;
+  --divider: #e3e8f0;
   --input-border: #6b7280;
   --ok-fg: var(--gold-text);
   --ok-bg: var(--gold-tint);
@@ -125,7 +136,7 @@ h2 {
 }
 a {
   color: var(--navy);
-  text-decoration-color: var(--orange);
+  text-decoration-color: var(--gold);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
@@ -523,7 +534,7 @@ a:hover {
 .btn-quiet {
   background: transparent;
   color: var(--navy);
-  text-decoration-color: var(--orange);
+  text-decoration-color: var(--gold);
   text-decoration-thickness: 2px;
   border-color: transparent;
   padding: 0 12px;
@@ -1778,137 +1789,8 @@ s.money {
   align-self: center;
 }
 
-/* ---------- theme picker (master §17) — only colour tokens change ---------- */
-.palette-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 6px 12px;
-  background: #fff;
-  border-bottom: 1px dashed var(--divider);
-  font-size: 0.8rem;
-}
-.panel .palette-bar {
-  justify-content: flex-start;
-  padding: 0;
-  border: 0;
-}
-.palette-label {
-  color: var(--text-2);
-  font-weight: 600;
-}
-.palette-bar button {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1.5px solid var(--input-border);
-  background: #fff;
-  color: var(--text);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.palette-bar button[aria-pressed='true'] {
-  border-color: var(--navy);
-  box-shadow: inset 0 0 0 1px var(--navy);
-}
-.palette-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-.palette-dot-a {
-  background: linear-gradient(90deg, #002e6e 50%, #00b9f1 50%);
-}
-.palette-dot-b {
-  background: linear-gradient(90deg, #002e6e 50%, #c9a227 50%);
-}
-.palette-dot-c {
-  background: linear-gradient(90deg, #002e6e 50%, #f97316 50%);
-}
-
-/* Variant A — "Paytm True": navy structure, Paytm sky action, gold money, cool off-white page.
-   Sky buttons carry navy text (white on sky would fail 4.5:1). */
-:root[data-palette='a'] {
-  --orange: #00b9f1;
-  --orange-pressed: #0096c7;
-  --orange-tint: #e6f8fe;
-  --orange-text: #00698f;
-  --canvas: #f4f7fb;
-  --text-2: #5f6b7a;
-  --divider: #e5e9f0;
-  --evidence: #eef2f8;
-}
-:root[data-palette='a'] .gap-card {
-  border-color: #b3e9fb;
-}
-
-/* Variant B — "Navy + Gold": one accent. Buttons are navy with white text; gold only for money and ticks. */
-:root[data-palette='b'] {
-  --orange: #002e6e;
-  --orange-pressed: #01224f;
-  --orange-tint: #eef2f8;
-  --orange-text: #002e6e;
-  --canvas: #f4f7fb;
-  --text-2: #5f6b7a;
-  --divider: #e5e9f0;
-  --evidence: #eef2f8;
-}
-:root[data-palette='b'] .btn-primary,
-:root[data-palette='b'] .btn-primary:hover,
-:root[data-palette='b'] .btn-primary:active,
-:root[data-palette='b'] .ai-avatar,
-:root[data-palette='b'] .stage-case > button[aria-pressed='true'] {
-  color: #fff;
-}
-:root[data-palette='b'] .gap-card {
-  border-color: #c7d3e6;
-}
-/* on the navy top bar the action colour would vanish: white chips with navy text */
-:root[data-palette='b'] .topbar .stage-timer-btn,
-:root[data-palette='b'] .topbar .clock:not(.clock-done),
-:root[data-palette='b'] .topbar .lang-switch button[aria-pressed='true'] {
-  background: #fff;
-  color: var(--navy);
-}
-
-/* Brand mark follows the palette so A and B keep exactly three colours (the SVG fills are attributes, CSS wins).
-   A: sky tile, navy rupee. B: white tile on the navy bar; navy tile with a white rupee inside the light app frames. */
-:root[data-palette='a'] .brand svg rect,
-:root[data-palette='a'] .appbar svg rect {
-  fill: #00b9f1;
-}
-:root[data-palette='b'] .brand svg rect {
-  fill: #fff;
-}
-:root[data-palette='b'] .brand svg path:nth-of-type(n + 2) {
-  stroke: var(--gold);
-}
-:root[data-palette='b'] .appbar svg rect {
-  fill: var(--navy);
-}
-:root[data-palette='b'] .appbar svg path:nth-of-type(1) {
-  stroke: #fff;
-}
-:root[data-palette='b'] .appbar svg path:nth-of-type(n + 2) {
-  stroke: var(--gold);
-}
-/* amber is reserved for holds; in A and B the demo label is a neutral navy-tint chip */
-:root[data-palette='a'] .demo-chip,
-:root[data-palette='b'] .demo-chip {
-  background: var(--info-bg);
-  color: var(--navy);
-}
-/* the split-view phone bezel was a green-tinted near-black left from the first theme: neutral in every palette */
-:root[data-palette='a'] .split .phone-frame,
-:root[data-palette='b'] .split .phone-frame,
-:root[data-palette='c'] .split .phone-frame {
+/* the split-view phone bezel: neutral near-black */
+.split .phone-frame {
   border-color: #10131f;
   background: #10131f;
 }
