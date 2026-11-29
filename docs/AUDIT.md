@@ -9,6 +9,63 @@ Every result below comes from a check that was actually run on this build. Where
 
 ---
 
+## Round 3 — master file 14:44 (`D:\PAISA-WAPAS-MASTER-BUILD (1).md`)
+
+**When:** Sun 29 Nov 2026, from about 14:46 IST · **Scope:** the newer master file, which calls itself the single source of truth and absorbs the UI prompt, the §17 theme brief and the §18 UI builder prompt. Built on top of round 2.
+
+**What changed**
+
+1. **Theme picker (§17):** three palettes behind one switcher, shown as a thin bar above the stage top bar and in the /demo console, labelled as a picker for the team.
+   - **A · Paytm True:** navy, Paytm sky `#00B9F1` for actions, gold for money, cool off-white page.
+   - **B · Navy + Gold:** navy buttons with white text; gold only for money and ticks.
+   - **C · Orange Fixed:** navy, `#F97316`, gold, warm ivory. This is the default and the locked theme until a pick.
+   - Only colour tokens change. The choice is stored in `pw-palette` and follows into the stage frames without a reload. Action buttons in A and C carry navy text (white on sky or orange would fail 4.5:1).
+   - **Next action:** the team picks; then write the winner into master §7.2 and make it the default.
+2. **Live AI lines (§10):** `server/adapters/llm.ts`, `server/services/ai.ts` and `POST /api/runs/:runId/ai/line`, for the five decisions only.
+   - **Default:** canned §10.5 lines filled with code-computed numbers.
+   - **`PW_AI=live`:** calls `claude-opus-5-5` (override with `PW_AI_MODEL`) through `@anthropic-ai/sdk` 1.14.0, with a 3 s timeout, no retries, low effort and the server-side refusal fallback. No temperature is sent, because the model rejects sampling parameters.
+   - **Checks:** an amount the engine didn't compute means the line is discarded. Over 30 words is trimmed or discarded. Empty, error, timeout or refusal falls back to canned. Every call is logged to the console.
+   - **On screen:** an "AI suggestion" tag stating live or canned. Suggestion lines are Hinglish always, with an English gloss in EN mode.
+3. **Raksha (§8 step 5):** on the JOD success screen, "Protect Ammi — ₹999" → confirm → "₹10 lakh cover active for Ammi (demo)." and "₹2,961 lands in your bank if the refund is approved." The exception is ₹5 lakh for ₹499, with ₹1,061 to bank if approved and the upgrade queued, never auto-fired. It uses a demo insurer and pricing hypotheses. Built on branch `raksha` in a separate worktree and merged.
+4. **Mock UPI:** a fixed 2-second success by default (`PW_PROVIDER_LATENCY_MS=2000`; tests use 0 or 300). This is a fixed latency, not tuned to a target.
+5. **Smaller items:**
+   - Timer labels read "Demo result — timing live" / "Demo result — timed live", with the target beside them.
+   - Soundbox is a dark strip.
+   - Two late round-2 fixes are included: the "last payment received" line shows on the bill after a refresh, and the money count-up can no longer undershoot below zero (a page-crash fix, with a regression test).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Typecheck, lint | 0 errors (main checkout, after the merge) |
+| Unit + API (Vitest) | RESULTS_PENDING. Before the merge, main had 50/50 plus 13 new AI tests passing, and the Raksha branch had 53/53 including 3 Raksha API tests. |
+| Browser (Playwright, phone + desktop, 4 workers) | RESULTS_PENDING. Before round 3: 41 passed, 3 skipped by design. Raksha branch: 6/6 Raksha e2e + 16/16 JOD regression. |
+| Screenshot matrix | RESULTS_PENDING (round 2: 91 screens, 0 px overflow) |
+| Theme QA (each palette at 390 px and 1440 px, axe contrast) | RESULTS_PENDING (separate helper) |
+
+**The master file's acceptance checks (§1, §13.3, §17.4, §18.1)**
+
+| Check | Status | Evidence / note |
+|---|---|---|
+| Theme switcher re-themes the whole prototype instantly, no reload | PENDING theme QA | The stage test clicks A, B and C and checks the page and phone frame keep working |
+| No green in any variant | PENDING theme QA | Tokens contain no green hex; to be confirmed by grep in theme QA |
+| Money is gold in all three variants | PENDING theme QA | `--gold` and `--gold-text` are not overridden by any palette |
+| Text contrast ≥ 4.5:1 in every variant, incl. button text and gold on navy | PENDING theme QA | Designed so: navy text on sky and orange, white on navy; gold on navy ≈ 5.6:1 |
+| All interactions still work in every variant | PENDING theme QA | |
+| Raksha card on the JOD success screen → confirm → covered (gold tick) | **PASS** | Raksha e2e 6/6 (phone and desktop, incl. keep-in-bank); API 3/3 |
+| Raksha exception: ₹5 lakh for ₹499 with upgrade queued | **PASS** | Same tests; upgrade shown as queued, never fired |
+| LLM canned fallback fires when slow, failing or offline; the demo still runs with no network | **PASS** (by tests) | Unit tests: disabled, timeout (100 ms cap), error, refusal, invented amount and injected text all fall back; API tests return the canned lines with the exact fixture amounts. A live-model run was not done here (no key used). |
+| No rupee amount from the LLM without a code check | **PASS** | `validateLine` rejects any amount outside the engine's set |
+| Every screen shows input, data, action, result | PASS | Stage scene cards + screens (round 2) |
+| BakiPay timer shows 0:22; AajKiKamai count-up lands ~0:08; JOD ≈ 4 min | **DEVIATION** | Real timer with targets beside it; 600 ms count-up; see README "differs from the master build file" |
+| Result card shows "22 seconds + 8 seconds + 4 minutes." | **DEVIATION** | Shown labelled as targets until measured |
+| "₹1,560 claimed, ₹2,400 queued" | **DEVIATION** | ₹1,560 estimate + ₹2,400 awaiting the deductor; follow-up task, no automatic revised draft |
+| Handoff refuses without approval + mock OTP; submission and verification distinct | PASS (honest form) | Server refuses without approval and without the generated demo code (API tests); two separate statuses |
+
+All deliberate differences from the 14:44 master file are listed in the README section "Where this build differs from the master build file (29 Nov, 14:44)".
+
+---
+
 ## Round 2 — UI prompt redesign (CLAUDE-UI-PROMPT.md)
 
 **When:** Sun 29 Nov 2026, from about 14:10 IST · **Scope:** `D:\CLAUDE-UI-PROMPT.md` (its referenced `UI-DESIGN-PLAN.md` is not on this machine, so the prompt itself was the spec) on top of the round-1 backend. Rollback point: tag `audited-v1-green`.

@@ -5,11 +5,11 @@ Three live fintech journeys on **synthetic data with simulated money**:
 
 1. **BakiPay** — a shop checkout that shows today's bill (Aaj) and old dues (Baki), suggests an amount from the payer's habit, and records one receipt both customer and shop see.
 2. **AajKiKamai** — a rider releases part of their verified earnings early (simulated, platform-funded settlement), with any disputed earning held and named separately.
-3. **JOD** — reconciles three payout statements with AIS and Form 26AS, asks the rider to confirm every flagged figure, and prepares a review-ready draft the rider files on the official portal.
+3. **JOD** — reconciles three payout statements with AIS and Form 26AS, asks the rider to confirm every flagged figure, and prepares a review-ready draft the rider files on the official portal. After the demo e-verification, **Raksha** offers to turn part of the estimated refund into an accident cover for the rider's mother (demo insurer, pricing hypotheses).
 
 **Roadmap only:** Bharpai (shop insurance claim preparation, phase 2) and Wapas (payment issue tracking). Neither has live controls.
 
-The build contract is [`PAISA-WAPAS-MASTER-BUILD.md`](PAISA-WAPAS-MASTER-BUILD.md). The UI follows `D:\CLAUDE-UI-PROMPT.md`, with the deliberate differences listed below. The latest acceptance audit is [`docs/AUDIT.md`](docs/AUDIT.md). Pitch and judge Q&A: [`docs/PITCH.md`](docs/PITCH.md).
+The single source of truth is the newer master file `D:\PAISA-WAPAS-MASTER-BUILD (1).md` (29 Nov, 14:44), which absorbs the UI prompt and the theme brief. The deliberate differences from it are listed below. The repo copy [`PAISA-WAPAS-MASTER-BUILD.md`](PAISA-WAPAS-MASTER-BUILD.md) is the earlier research-checked file whose corrections still apply. The latest acceptance audit is [`docs/AUDIT.md`](docs/AUDIT.md). Pitch and judge Q&A: [`docs/PITCH.md`](docs/PITCH.md).
 
 > **Rollback:** the git tag `audited-v1-green` is the earlier, fully audited build with the original green theme and review-then-confirm checkout. `git checkout audited-v1-green` restores it.
 
@@ -17,7 +17,7 @@ The build contract is [`PAISA-WAPAS-MASTER-BUILD.md`](PAISA-WAPAS-MASTER-BUILD.m
 
 ## Run it
 
-Requires **Node 22.13 or newer** (uses the built-in `node:sqlite`; tested on Node 22.22.0, Windows 11). No accounts, keys or internet are needed once dependencies are installed.
+Requires **Node 22.13 or newer** (uses the built-in `node:sqlite`; tested on Node 22.22.0, Windows 11). No accounts, keys or internet are needed once dependencies are installed. The live AI lines are optional and off by default (see below).
 
 | Command | What it does |
 |---|---|
@@ -40,10 +40,19 @@ Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwr
 | `PORT` | `4173` | Server port. |
 | `HOST` | `127.0.0.1` | Bind address. Use `0.0.0.0` to let a phone on the same Wi-Fi open the checkout. |
 | `PW_DB_PATH` | `data/paisa-wapas.demo.db` | SQLite file for the demo. |
-| `PW_PROVIDER_LATENCY_MS` | `700` | Fixed delay of the mock UPI / payout rail, so the "processing" state is visible. It is not tuned to hit any target time. |
+| `PW_PROVIDER_LATENCY_MS` | `2000` | Fixed delay of the mock UPI / payout rail: the master file's "mocked 2-second success". It is a fixed latency, not tuned to hit any target time. Tests use 0 or 300. |
 | `PW_QUOTE_TTL_MS` | `600000` | Quote and merchant-approval validity (10 minutes). |
+| `PW_AI` | *(unset)* | Set to `live` to let the server ask a model for the AI lines. Unset means canned lines only, with no network call. |
+| `PW_AI_MODEL` | `claude-opus-5-5` | Model for the live AI lines. |
 
-**AI:** no AI key is used or read. Suggestion and explanation lines are reviewed EN / Hinglish templates that code picks and fills with amounts computed by the server, labelled as templates on screen. A live model adapter is **not** implemented in this build.
+### AI lines (master §10)
+
+The AI writes words only; code computes every rupee. There are exactly five AI decisions: the BakiPay suggestion line, the BakiPay dispute explanation, the AajKiKamai release explanation, the JOD match explanation and the JOD pre-flight summary. All go through `POST /api/runs/:runId/ai/line` (`server/services/ai.ts`, `server/adapters/llm.ts`).
+
+- **Default (no `PW_AI`):** the canned lines from master §10.5, filled with amounts the server computed. The demo never stalls on the network.
+- **`PW_AI=live`:** the server calls the model through the official `@anthropic-ai/sdk` (pinned 1.14.0) with the §10.3 prompts, a **3-second timeout**, no retries, low effort, and the server-side refusal fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`). Credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` profile. No temperature is sent: master §10.3 asks for 0.3, but Claude Opus 5.5 rejects sampling parameters.
+- **Checks on every live line:** every rupee amount it mentions must equal a number the engine computed, or the line is discarded. Lines over 30 words are trimmed to the first sentence or discarded. An empty reply, error, timeout or refusal falls back to the canned line. Every call is logged to the server console (decision, live or canned, reason, line), which is the proof the AI ran if a judge asks.
+- **On screen:** each line carries an **AI suggestion** tag and says either "Written live by the model · amounts checked by code" or "Canned line (offline fallback) · amounts from code". Customer and rider suggestion lines are **Hinglish always** (master §7.1 #6), with an English gloss underneath in EN mode.
 
 ---
 
@@ -51,8 +60,13 @@ Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwr
 
 Open **http://localhost:4173/stage** (`/` redirects there) at 100% zoom and press **Start the demo**. That starts a presenter session and seeds all five scene runs.
 
-- **Theme:** navy for structure, orange for actions, gold for money and success. No green.
-- **Top bar:** "Paisa Wapas · Team Akshar · Track 2", a **real timer** (Start timer → it stops by itself when the server records the scene's endpoint; the plan target is shown beside it, e.g. "target 0:22"), and the EN / Hinglish switch.
+- **Theme picker (master §17):** a thin bar above the top bar (also in the /demo console), labelled as a picker for the team and not part of the demo. Only colour tokens change; the choice is stored in the browser (`pw-palette`) and follows into the stage frames without a reload.
+  - **A · Paytm True:** navy structure, Paytm sky `#00B9F1` for actions, gold for money, cool off-white `#F4F7FB` page.
+  - **B · Navy + Gold:** navy buttons with white text; gold only for money and ticks; cool off-white page.
+  - **C · Orange Fixed:** navy, vivid orange `#F97316` for actions, gold for money, warm ivory page. This is the default and the locked theme until the team picks.
+  - In all three, money and success are gold, holds are amber with a "Held" label, errors are red, and there is no green. Action buttons in A and C carry navy text, because white on sky or orange fails 4.5:1.
+  - **Next action:** once the team picks, write the winner's hexes into master §7.2 and make it the default.
+- **Top bar:** "Paisa Wapas · Team Akshar · Track 2", a **real timer** labelled "Demo result — timing live" / "Demo result — timed live" (Start timer → it stops by itself when the server records the scene's endpoint; the plan target is shown beside it, e.g. "target 0:22"), and the EN / Hinglish switch.
 - **Wallet bar:** "Imran's demo wallet" and "Sharma's shop · Collected today", both updating live.
 - **Tabs:** BakiPay · AajKiKamai · JOD · Result. The active tab is underlined in orange, and a completed module gets a gold tick. A **Normal / Exception** toggle and **Reset scene** sit beside the tabs.
 - **Frames:** the customer and rider screens run inside a 390 px phone frame (iframes of the real customer and rider routes). BakiPay shows the merchant panel beside the phone. JOD uses a wider frame for its match table. AajKiKamai and JOD show a short scene card (input · data · action · result).
@@ -64,12 +78,12 @@ The **/demo console** stays for setup: readiness check, Rehearsal / Live label, 
 
 | Scene | Click path (stage) | Endpoint the timer stops at |
 |---|---|---|
-| BakiPay normal (Ramesh) | Start timer → **Simulate scan** → "Pay ₹1,240" (the line under it shows ₹300 today + ₹940 old dues → Sharma General Store) | Ramesh's confirmed receipt ("₹1,240 received", Baki ₹0, Soundbox line) |
+| BakiPay normal (Ramesh) | Start timer → **Simulate scan** → "Pay ₹1,240" (the line under it shows ₹300 today + ₹940 old dues → Sharma General Store) → 2-second mock UPI | Ramesh's confirmed receipt ("₹1,240 received", Baki ₹0, dark Soundbox strip) |
 | BakiPay exception (Sunita) | Exception · Sunita → Simulate scan → **This is wrong** → **Tuesday, cash** (₹500 held card) → merchant panel **Yes, ₹500 received** (Baki ₹1,150 → ₹650, struck through) → **Pay ₹500** (₹180 today + ₹320 old) | Sunita's confirmed receipt (Baki ₹330; shop ₹1,740 collected) |
 | AajKiKamai normal | **Release ₹2,106** (₹234 stays till Tuesday · ₹0 fee · not a loan) → **Pay mechanic ₹1,500** (wallet ₹2,226 → ₹726) | Confirmed release receipt |
 | AajKiKamai exception (#4821) | Hold card "1 delivery held: Swiggy order #4821 · ₹45" → **See why** → optional demo dispute (consent) → **Release ₹2,065** | Confirmed release receipt |
-| JOD normal | **Use sample records** → **Separate income** (gross ₹7,32,000, refund stays ₹3,960) → **Review & file — ₹99** → tick each flag → **Approve draft** → guided handoff (official link) → **Submit & e-verify (demo)** | Draft generated |
-| JOD exception (Zomato) | Use sample records → "₹2,400 unmatched · Zomato" hold card → Separate income → Review & file → tick rows, the ₹12,000 choice and the ₹2,400 acknowledgement → Approve draft | Draft generated |
+| JOD normal | **Use sample records** → **Separate income** (gross ₹7,32,000, refund stays ₹3,960) → **Review & file — ₹99** → tick each flag → **Approve draft** → guided handoff (official link) → **Submit & e-verify (demo)** → Raksha card → **Protect Ammi — ₹999** → **Confirm** ("₹10 lakh cover active for Ammi (demo)." · "₹2,961 lands in your bank if the refund is approved.") | Draft generated |
+| JOD exception (Zomato) | Use sample records → "₹2,400 unmatched · Zomato" hold card → Separate income → Review & file → tick rows, the ₹12,000 choice and the ₹2,400 acknowledgement → Approve draft → Submit & e-verify (demo) → **Protect Ammi — ₹499** → **Confirm** (₹5 lakh cover, ₹1,061 to bank if approved, upgrade queued) | Draft generated |
 
 **Manual baseline:** in the /demo console, press **Manual stopwatch** on the same scene, do the task the manual way (paper khata, etc.) with the same sample data, and press **Endpoint reached** at the same stopping point. The Result tab shows "Baseline pending" until a manual run exists, and only compares when both runs are complete.
 
@@ -94,54 +108,60 @@ The **/demo console** stays for setup: readiness check, Rehearsal / Live label, 
 | Pending list (5 rows, smallest baki first) | Ramesh ₹940 *Pays in full* · Sunita ₹1,150 *Pays in parts* · Kavita ₹1,600 *Pays in parts* · Anil ₹1,800 *Pays in full* · Amit ₹2,100 *Stop credit* | |
 | AajKiKamai | Swiggy ₹1,480 (38) + Rapido ₹860 (22) = ₹2,340 verified → max ₹2,106, ₹234 stays, wallet ₹120 → ₹2,226 → pay mechanic ₹1,500 → ₹726. A ₹1,500 release instead leaves ₹606 available and ₹840 still to come. | Order #4821 ₹45 reversed → ₹2,295 verified → ₹2,065 (whole-rupee floor of ₹2,065.50), ₹230 stays, ₹45 held and named, wallet → ₹2,185 |
 | JOD (FY 2025–26 / AY 2026–27) | Statements ₹7,20,000 (Swiggy TDS ₹360 · 194-O 0.1%, Zomato ₹2,400 · 194C 1%, Rapido ₹1,200 · 194C 1%), TDS ₹3,960. AIS Rapido ₹1,32,000 → ₹12,000 to confirm. *Separate income* → ₹7,32,000; 6% = ₹43,920; *Already in the total* → ₹7,20,000; 6% = ₹43,200. Tax ₹0 either way, estimate ₹3,960. *Need to verify* → no approval. | 26AS has no Zomato row → ₹1,560 matched, ₹2,400 held for the deductor; rider acknowledges; estimate ₹1,560; follow-up task, no revised return |
+| Raksha (after demo e-verification) | Estimate ₹3,960 → ₹10 lakh accident cover for Ammi for ₹999 → ₹2,961 to bank if the refund is approved | Estimate ₹1,560 → ₹5 lakh cover for ₹499 → ₹1,061 to bank if approved; upgrade queued (₹10 lakh for ₹500 more, ₹1,900 more to bank, total ₹2,961) when the ₹2,400 is confirmed and claimed; never fired automatically |
 
 Merchant approval applies **strictly above ₹2,000**. Suggested amounts are code rules: a full payer is offered the full balance, a part payer ₹500, today's bill only while a cash claim is held or when credit is stopped.
 
 ---
 
-## Where this build differs from CLAUDE-UI-PROMPT.md (deliberately)
+## Where this build differs from the master build file (29 Nov, 14:44) — deliberately
 
-The prompt's look, flows and amounts are built as written. Seven lines were built in an honest form, because they would mislead judges or contradict the master build file and our own audit brief. Each is a one-line copy change if the team decides otherwise.
+The master file's look, flows, figures and copy are built as written, except for the lines below. Each was built in an honest form because the original would mislead judges, contradict the master file's own honesty rules (§1 rule 4, §18 "never a guaranteed refund") or the earlier research-checked corrections. Most are a one-line copy change if the team decides otherwise.
 
-| Prompt says | This build | Why |
+**Timings and results**
+
+| Master file says | This build | Why |
 |---|---|---|
-| BakiPay timer "stops at 0:22"; AajKiKamai 8-second count-up "lands ~0:08" | A **real** timer from Start to the server's endpoint, with the plan target shown beside it. The money count-up is 600 ms (calm, off with reduced motion). | A timer rigged to a target can't be called "timed live". |
-| Result card "22 seconds + 8 seconds + 4 minutes" and fixed manual figures | Measured medians and run counts; the 22 s + 8 s + 4 min line appears labelled **"Targets from the plan, not measurements"** until real times exist; manual shows "Baseline pending" | Only measured numbers are presented as results. |
-| "Filed on the official portal" | "Demo submission and demo e-verification recorded. Real filing happens on incometax.gov.in." | Nothing is filed by a demo. |
-| "Arrives in 20–45 days (avg 35 days)" | No refund dates; the department decides and pays to a pre-validated bank account | Master file §3 removes refund promises. |
-| "₹1,560 now + ₹2,400 queued = ₹3,960" | **₹1,560** estimate + "₹2,400 awaiting the deductor's confirmation (not included)" | No refund is implied for an unverified credit. |
-| Manual lines with "loan at 12–45%", "~₹900 lost work", "₹999 CA", "4–5 hours" | Fixture facts only (e.g. "wait 6 days for Tuesday's scheduled payout"); manual timing "pending" | These figures are unsourced (master §4.2, §16). |
+| BakiPay timer "stops at **0:22**"; AajKiKamai 8-second count-up "lands ~0:08" | A **real** timer from Start to the server's endpoint, labelled "Demo result — timed live", with the plan target beside it. The money count-up is 600 ms (§7.1A's own motion rule), calm under reduced motion. | A timer that always lands on its target can't be called "timed live". |
+| JOD "compressed sequence" with the timer showing "≈ 4 minutes" (§12.3) | Real elapsed time to the review-ready draft; 4 minutes shown only as the **target** | No rehearsal timing exists yet, so "timed in rehearsal" would be untrue. |
+| Result card "22 seconds + 8 seconds + 4 minutes." with fixed manual figures | Measured medians and run counts. The 22 s + 8 s + 4 min line appears labelled **"Targets from the plan, not measurements"** until real times exist; manual shows "Baseline pending". | Only measured numbers are presented as results. |
+
+**JOD and Raksha**
+
+| Master file says | This build | Why |
+|---|---|---|
+| "Filed on the official portal." | "Demo submission and demo e-verification recorded. Real filing happens on incometax.gov.in." | Nothing is filed by a demo. |
+| "Arrives in 20–45 days (avg 35 days) if approved." | No refund dates; the department decides and pays to a pre-validated bank account | Refund timing is not ours to promise. |
+| "₹1,560 now + ₹2,400 queued = ₹3,960"; "queued for a revised draft when 26AS updates" | **₹1,560** estimate + "₹2,400 awaiting the deductor's confirmation (not included)"; a follow-up task, no automatic revised draft | No refund is implied for an unverified credit. |
+| Fixed mock OTP `123456`; one `/handoff` call | A demo code generated per submission, labelled "simulation only, not an OTP"; "Submit & e-verify (demo)" records two separate statuses | No OTP-like constant on screen; submission and verification stay distinct. |
+| Raksha: "₹10 lakh cover active for Ammi. ₹2,961 lands in your bank." | "₹10 lakh cover active for Ammi (demo)." and "₹2,961 lands in your bank **if the refund is approved**." The confirm view says the premium would be taken only when a refund is paid. | The refund is an illustrative estimate (§18: never a guaranteed refund). |
+| Raksha exception: "upgrade to ₹10 lakh free … fires automatically" | "Upgrade queued: ₹10 lakh when the ₹2,400 is confirmed and claimed — ₹500 more from that refund, ₹1,900 more to your bank (total ₹2,961)". Shown as queued, never fired. | It isn't free (₹500 more), and this build never auto-claims the ₹2,400. |
+
+**Copy, claims and data**
+
+| Master file says | This build | Why |
+|---|---|---|
+| Manual lines: "a loan at 12–45% a year", "lose tomorrow's work (~₹900)", "~4–5 hours … + ₹999 CA" | Fixture facts only (e.g. "wait 6 days for Tuesday's scheduled payout"); manual timing "pending" | Unsourced figures (earlier master §4.2, §16). |
 | "Dispute filed with GPS/drop proof" | "Dispute ref #4821 filed (demo evidence references)", after explicit consent; no location | Privacy and honesty. |
+| "Recovered today" | **"Collected today"** (₹1,740), with *Old dues recovered* ₹1,260 and *Today's purchases paid* ₹480 beside it | ₹1,740 includes today's purchases; the ₹500 cash correction is not a collection. |
+| "₹234 held till Tuesday" in the button subtext | "₹234 stays till Tuesday" (the canned AI line keeps "held till Tuesday's settlement") | The amber **Held** label is reserved for disputed holds (#4821, Sunita's ₹500, Zomato's ₹2,400). |
+| "Pay via Paytm QR" | "Scan to pay" with a demo QR | No integration or partnership exists. |
+| §3–§4 statistics (48.2% BillClap, 12–45% loans, 300% APR, ~₹900, merchant and UPI scale numbers) | Not shown in the UI. The pitch uses only the sourced figures in `docs/PITCH.md`. | Flagged or unverified. |
+| §10.3 "temperature 0.3" | No temperature sent; low effort instead | Claude Opus 5.5 rejects sampling parameters. |
+| §11 endpoints in rupees (`/api/bakipay/pay`, `/api/jod/handoff` …) | Run-scoped endpoints, amounts in integer paise, idempotency keys, versioned quotes | Same behaviour with stronger guarantees (exactly-once receipts, reset isolation). |
 
-Smaller wording and accessibility choices:
+Smaller choices: PAN–Aadhaar and bank pre-validation ticks are labelled "sample profile" and the PAN shows as `XXXXX•••X (sample)`. "Review & file — ₹99" says "₹99 is a pricing hypothesis; nothing is charged in this demo." Text in orange, gold or amber uses darker steps of the same hues, so every text pairing meets WCAG AA; bright orange, sky and gold stay for fills, ticks, bars and borders.
 
-- **"Collected today"** instead of "Recovered today" (₹1,740 includes today's purchases; the ₹500 cash correction is not a collection).
-- **"₹234 stays till Tuesday"** instead of "held": the amber **Held** label is reserved for disputed holds (#4821, Sunita's ₹500, Zomato's ₹2,400).
-- The mock scan screen says **"Scan to pay"** with a demo QR, without the Paytm brand (no integration or partnership exists).
-- The prompt's canned **Hinglish AI lines** appear when the language switch is on Hinglish; English shows the same meaning ("Ramesh ji, you always clear in full. Pay ₹1,240 together?").
-- The demo **code is generated per submission** (not a fixed 123456) and labelled "simulation only, not an OTP". The one "Submit & e-verify (demo)" tap records two distinct statuses.
-- **PAN–Aadhaar linked / Bank pre-validated** ticks are labelled "sample profile"; the PAN shows as `XXXXX•••X (sample)`.
-- **Contrast:** orange buttons use navy text, and text in orange, gold or amber uses darker steps of the same hues, so every text pairing meets WCAG AA. Bright orange and gold stay for fills, ticks, bars and borders.
-- "Review & file — ₹99" carries the subtext "₹99 is a pricing hypothesis; nothing is charged in this demo."
-
-The fifth customer **Amit** (₹2,100, *Stop credit*) exists for the merchant's pending list, and payer-type pills (gold *Pays in full*, amber *Pays in parts*, red *Stop credit*) come from the fixture.
+The fifth customer **Amit** (₹2,100, *Stop credit*) exists for the merchant's pending list. Payer-type pills (gold *Pays in full*, amber *Pays in parts*, red *Stop credit*) come from the fixture.
 
 ---
 
-## Deliberate differences from the final plan PDF
-
-The master build file (§3) corrects the PDF. These are intentional:
+## Deliberate differences from the final plan PDF (not covered above)
 
 | PDF wording | This build | Why |
 |---|---|---|
-| "Recovered today ₹0 → ₹1,240 → ₹1,740" | **Collected today** ₹1,740, plus separate *Old dues recovered* ₹1,260 and *Today's purchases paid* ₹480 | ₹1,740 includes today's purchases; the cash correction is not a collection. |
 | "One tap" checkout | One tap on a button naming the exact amount, with the split (today + old dues → shop) shown right under it; custom amounts get a full review screen | Consent to the exact amount and split. |
-| "₹1,560 now + ₹2,400 queued = ₹3,960" | **₹1,560 matched** and **₹2,400 awaiting deductor confirmation**; estimate ₹1,560 | No refund is promised for an unverified credit, and no revised draft is created automatically. |
-| Refund "arrives in 20–45 days" | No refund dates anywhere | The department decides timing. The UI points to the official portal for status. |
-| "Approve + mock OTP" | Approval of the exact draft version, then **Submit & e-verify (demo)** with a generated demo code labelled "not an OTP" | No real OTP or identity is collected. Submission and verification are separate records. |
 | "Wallet" | **Demo wallet / demo balance** | No real stored value. |
-| Timer "shows 22 s / ~8 s / ~4 min" | Real elapsed time from Start to the system endpoint; plan figures shown only as **targets** | No sleeps are tuned to hit a target. |
-| Dispute "filed with GPS and drop proof" | Synthetic evidence references, after explicit consent; no location collected | Privacy and honesty. |
 
 ---
 
@@ -151,7 +171,9 @@ The master build file (§3) corrects the PDF. These are intentional:
 - **Server:** Express on Node 22 (`server/`), one process serving the API and the built UI. SQLite (`node:sqlite`) in WAL mode.
 - **Money rules** (`server/domain`): integer paise only; whole-rupee 90% floor via BigInt; allocation today-first then oldest dues; payer types and suggestion rules; versioned quotes; the merchant threshold; reversals; the demo-wallet payment (mechanic); JOD reconciliation, live preview and draft rules (`JOD-FIXTURE-RULES FY2025-26 r1`).
 - **Safety rails:** an idempotency key on every money command, unique within its run (same key + different payload → 409); provider events applied exactly once (unique table); unique receipts per run; reservations count against the AajKiKamai cap; the demo wallet never goes below zero; a cookie session with per-run persona grants; a custom-header + Origin check on writes; presenter-only, owner-only reset; audit events for every state change.
-- **Mock integrations** (`server/adapters`): `MockRail` stands in for UPI collect and payouts (success, pending, decline, timeout-then-success, all keyed by our own reference so status is safe to re-query). `explain` provides the deterministic explanation adapter.
-- **Not built:** live UPI, wallets, lending, real tax submission, platform connections, real OTPs, live AI.
+- **Mock integrations** (`server/adapters`): `MockRail` stands in for UPI collect and payouts (success, pending, decline, timeout-then-success, all keyed by our own reference so status is safe to re-query; 2-second fixed latency by default). `llm.ts` is the AI-line adapter (live model optional, canned fallback, amount checks).
+- **Raksha** (`server/domain/jod.ts`, `server/services/jod.ts`, `POST /api/runs/:runId/jod/cases/:caseId/raksha`): the offer is computed in code from the draft estimate (₹10 lakh for ₹999, or ₹5 lakh for ₹499 when credits are unmatched). It needs the demo e-verification first (409 otherwise), confirming twice is safe, and it logs `RAKSHA_DEMO_COVER_RECORDED`. Demo insurer, not real.
+- **Theme picker** (`web/src/lib/theme.tsx`, `:root[data-palette]` blocks in `web/src/styles/app.css`).
+- **Not built:** live UPI, wallets, lending, real tax submission, platform connections, real OTPs, a real insurer.
 
-Every partnership (Paytm, platforms, banks, an e-Return Intermediary, insurers) is **proposed, not secured**. ₹149 / ₹2 / ₹99 are pricing hypotheses. Platform names appear only as labels on synthetic fixtures.
+Every partnership (Paytm, platforms, banks, an e-Return Intermediary, insurers) is **proposed, not secured**. ₹149 / ₹2 / ₹99 and Raksha's ₹999 / ₹499 are pricing hypotheses. Platform names appear only as labels on synthetic fixtures.
