@@ -126,7 +126,7 @@ export interface JodState {
 }
 
 const PAYER_NAME: Record<Payer, string> = { swiggy: 'Swiggy', zomato: 'Zomato', rapido: 'Rapido' };
-const PAYER_REF: Record<Payer, string> = { swiggy: 'DEMO-TAN-SWG-0001', zomato: 'DEMO-TAN-ZMT-0002', rapido: 'DEMO-TAN-RPD-0003' };
+const PAYER_REF: Record<Payer, string> = { swiggy: 'PW-TAN-SWG-0001', zomato: 'PW-TAN-ZMT-0002', rapido: 'PW-TAN-RPD-0003' };
 export function payerName(p: Payer) {
   return PAYER_NAME[p];
 }

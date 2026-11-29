@@ -529,7 +529,7 @@ async function applyRailResult(ctx: Ctx, runId: string, id: string, outcome: str
     // the deduction from tomorrow's payout happens here, after confirmation, exactly once
     applyEarlyRelease(doc, r);
     doc.seq.receipt += 1;
-    r.receiptId = `DEMO-AK-${String(doc.seq.receipt).padStart(3, '0')}`;
+    r.receiptId = `PW-AK-${String(doc.seq.receipt).padStart(3, '0')}`;
     r.status = 'CONFIRMED';
     r.confirmedAt = nowIso();
     const p = findPayout(doc, r.payoutId);

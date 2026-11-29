@@ -1,15 +1,16 @@
-// Theme QA (master §17.4): screenshots of the stage and core phone screens in palettes A / B / C at 390 and 1440,
-// an axe colour-contrast scan of every page (iframes included), and a scan of app.css for green hues.
-// Uses a separate web build (dist-palette) and port 4185 so it never collides with the main test run.
+// Colour QA for the one locked theme (Navy + Gold): screenshots of the stage and core screens at 390 and 1440,
+// an axe colour-contrast scan of every page (iframes included), and a scan of every stylesheet for green hues.
+// Uses a separate web build (dist-palette) and its own port (PW_PALETTE_PORT, default 4185) so it never collides
+// with the main test run.
 //   npx vite build --outDir ../dist-palette --emptyOutDir && node scripts/palette-screens.mjs
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, rmSync, existsSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { chromiumPath } from './pw-browser.mjs';
 import { resolve } from 'node:path';
 
-const PORT = 4185;
+const PORT = Number(process.env.PW_PALETTE_PORT ?? 4185);
 const BASE = `http://127.0.0.1:${PORT}`;
 const OUT = 'docs/screens/palettes';
 const DB = 'data/palette.demo.db';
@@ -48,7 +49,10 @@ function hexToHsl(hex) {
   else hue = ((r - g) / d + 4) * 60;
   return { h: hue, s, l };
 }
-const css = readFileSync('web/src/styles/app.css', 'utf8');
+const css = readdirSync('web/src/styles')
+  .filter((f) => f.endsWith('.css'))
+  .map((f) => readFileSync(`web/src/styles/${f}`, 'utf8'))
+  .join('\n');
 const hexes = [...new Set(css.match(/#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) ?? [])];
 const greens = hexes.filter((x) => {
   const { h, s, l } = hexToHsl(x);
@@ -59,19 +63,11 @@ const SIZES = [
   { name: '390', width: 390, height: 844, mobile: true },
   { name: '1440', width: 1440, height: 900 },
 ];
-const report = { greenHexesInAppCss: greens, hexesChecked: hexes.length, palettes: {} };
+const report = { theme: 'Navy + Gold', greenHexesInStyles: greens, hexesChecked: hexes.length, screens: [] };
 const browser = await chromium.launch({ executablePath: chromiumPath() });
-for (const palette of ['a', 'b', 'c']) {
-  report.palettes[palette] = [];
+{
   for (const size of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: !!size.mobile, hasTouch: !!size.mobile });
-    await ctx.addInitScript((p) => {
-      try {
-        window.localStorage.setItem('pw-palette', p);
-      } catch {
-        /* ignore */
-      }
-    }, palette);
     const H = { 'x-pw-demo': '1' };
     const post = async (path, data = {}) => (await ctx.request.post(`${BASE}/api${path}`, { headers: H, data })).json();
     await post('/demo/presenter');
@@ -80,7 +76,7 @@ for (const palette of ['a', 'b', 'c']) {
     const ref = (c) => stage.scenes.find((s) => s.scene === 'bakipay').checkouts.find((x) => x.customerId === c).ref;
     // Ramesh pays so the stage shows a completed BakiPay state
     const q = await post(`/runs/${run('bakipay')}/bakipay/quotes`, { checkoutRef: ref('ramesh'), choice: 'FULL' });
-    await post(`/runs/${run('bakipay')}/bakipay/payments/confirm`, { quoteId: q.quote.id, quoteVersion: q.quote.quoteVersion, idempotencyKey: `palette-${palette}-${size.name}-ramesh`, confirmation: 'approve' });
+    await post(`/runs/${run('bakipay')}/bakipay/payments/confirm`, { quoteId: q.quote.id, quoteVersion: q.quote.quoteVersion, idempotencyKey: `palette-${size.name}-ramesh`, confirmation: 'approve' });
     // Sunita's open cash claim gives the merchant view a held state to check
     await post(`/runs/${run('bakipay')}/bakipay/disputes`, { checkoutRef: ref('sunita'), amountPaise: 50000, claimedDate: 'Tuesday', note: 'cash' });
     const jn = run('jod-normal');
@@ -104,14 +100,13 @@ for (const palette of ['a', 'b', 'c']) {
       await page.goto(BASE + path);
       await page.locator('h1').first().waitFor({ state: 'attached' });
       await page.waitForTimeout(name.startsWith('stage') ? 1800 : 900);
-      const applied = await page.evaluate(() => document.documentElement.dataset.palette);
-      const file = `${OUT}/${palette}-${size.name}-${name}.png`;
+      const file = `${OUT}/${size.name}-${name}.png`;
       await page.screenshot({ path: file, fullPage: !name.startsWith('stage') && size.name === '390' });
       const axe = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
       const violations = axe.violations.flatMap((v) =>
         v.nodes.map((n) => ({ target: n.target.join(' '), summary: (n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 240), html: n.html.slice(0, 140) })),
       );
-      report.palettes[palette].push({ size: size.name, screen: name, appliedPalette: applied, file, contrastViolations: violations });
+      report.screens.push({ size: size.name, screen: name, file, contrastViolations: violations });
     }
     await ctx.close();
   }
@@ -119,10 +114,7 @@ for (const palette of ['a', 'b', 'c']) {
 await browser.close();
 stop();
 writeFileSync(`${OUT}/contrast-report.json`, JSON.stringify(report, null, 2));
-for (const p of ['a', 'b', 'c']) {
-  const n = report.palettes[p].reduce((k, x) => k + x.contrastViolations.length, 0);
-  const wrong = report.palettes[p].filter((x) => x.appliedPalette !== p).length;
-  console.log(`palette ${p}: ${n} contrast violations; ${wrong} pages without the palette applied`);
-}
-console.log(`green hexes in app.css: ${greens.length ? greens.join(', ') : 'none'} (${hexes.length} hex values checked)`);
+const n = report.screens.reduce((k, x) => k + x.contrastViolations.length, 0);
+console.log(`Navy + Gold: ${n} contrast violations across ${report.screens.length} screens`);
+console.log(`green hexes in styles: ${greens.length ? greens.join(', ') : 'none'} (${hexes.length} hex values checked)`);
 process.exit(0);

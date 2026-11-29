@@ -280,7 +280,7 @@ export async function injectZomatoUpdate(ctx: Ctx, runId: string) {
     f26.rows.push({
       id: 'demo-26as-zomato-tds',
       payer: 'zomato',
-      payerRef: 'DEMO-TAN-ZMT-0002',
+      payerRef: 'PW-TAN-ZMT-0002',
       field: 'TDS',
       amountPaise: 240000,
       location: '26AS · Part I · Zomato',

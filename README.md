@@ -1,15 +1,89 @@
-# Paisa Wapas — Team Akshar
+# Paisa Wapas
 
-Track 2 (AI-Powered Financial Journeys) prototype for the Paytm Build for India AI Hackathon, Mumbai.
-Three live fintech journeys on **synthetic data with simulated money**:
+**Money that's already yours, back in your hands.** Three fintech journeys on one Mumbai street: a kirana checkout that clears udhaar fairly, a delivery rider's next-morning payouts tracked to the right bank account, and a tax refund checked line by line before filing.
 
-1. **BakiPay** — a shop checkout that shows today's bill (Aaj) and old dues (Baki), suggests an amount from the payer's habit, and records one receipt both customer and shop see.
-2. **AajKiKamai** — next-morning payout tracking: after 36 deliveries across three platforms, the rider sees what is expected tomorrow (10 a.m.–noon IST, per-platform windows), which bank account each platform has confirmed, what has actually been credited, and which payout needs attention. "Need money tonight?" is an optional early release, only where the platform offers it.
-3. **JOD** — reconciles three payout statements with AIS and Form 26AS, asks the rider to confirm every flagged figure, and prepares a review-ready draft the rider files on the official portal. After the demo e-verification, **Raksha** offers to turn part of the estimated refund into an accident cover for the rider's mother (demo insurer, pricing hypotheses).
+Team Akshar · Paytm Build for India AI Hackathon, Mumbai · Track 2 (AI-Powered Financial Journeys)
 
-**Roadmap only:** Bharpai (shop insurance claim preparation, phase 2) and Wapas (payment issue tracking). Neither has live controls.
+| | |
+|---|---|
+| **Live app** | **https://paisa-wapas.vercel.app** |
+| **Pitch deck** | https://paisa-wapas.vercel.app/pitchdeck (10 animated slides · arrow keys, F for full screen, N for notes) · [PDF](https://paisa-wapas.vercel.app/paisa-wapas-pitch-deck.pdf) |
+| **Demo video** | *(link to be added)* |
+| **Source** | https://github.com/Mehulkarotra098/paisa-wapas |
 
-The single source of truth is the newer master file `D:\PAISA-WAPAS-MASTER-BUILD (1).md` (29 Nov, 14:44), which absorbs the UI prompt and the theme brief. The deliberate differences from it are listed below. The repo copy [`PAISA-WAPAS-MASTER-BUILD.md`](PAISA-WAPAS-MASTER-BUILD.md) is the earlier research-checked file whose corrections still apply. The latest acceptance audit is [`docs/AUDIT.md`](docs/AUDIT.md). Pitch and judge Q&A: [`docs/PITCH.md`](docs/PITCH.md).
+> **Test mode.** Every payment, payout, bank record and tax record here is a test record. No real money moves, nothing is filed with the tax department, and no partner is connected yet.
+
+![Paisa Wapas landing page](docs/readme/landing.png)
+
+## What it does
+
+### BakiPay · the kirana checkout
+
+![BakiPay](docs/readme/slide-bakipay.png)
+
+- **One checkout for today's bill and old dues.** Ramesh pays ₹1,240 (₹300 today + ₹940 old udhaar) in one tap, or today's ₹300 only. Sharma's shop and Ramesh see the same receipt.
+- **Scan to pay from any phone.** The live QR holds the full checkout link. A phone with no account opens a plain "Who's paying?" step, pays, and the shop counter updates.
+- **Two-sided cash confirmation.** The customer taps "I paid cash", enters the amount and the handover time (server time by default). The screen shows "Cash reported · Awaiting merchant confirmation" with a shared reference (e.g. `PW-CASH-001`). The shop confirms the exact amount or disputes it with a reason, and the confirmed receipt reuses the same reference. Handover, submission and decision times are stored separately and shown in IST on both sides. "Due now" changes only on confirmation; cash awaiting confirmation is shown separately.
+- **Reminders that can't double-send.** While a report is pending, the shop is reminded at 30 minutes, 2 hours, then daily. Reminders are stored with the report and written once, even after a refresh or a server restart.
+- **Cashier support.** An authorised cashier can record cash or confirm a customer's existing report for the same handover, but can't confirm their own entry.
+- **Customer book.** 32 customers with server-side search, filters (owes · paid up · udhaar stopped · cash awaiting confirmation), sorting, totals and a per-customer statement to share.
+- **Sunita's cash claim.** Old dues ₹1,150 → ₹650 after the shop confirms her ₹500 cash → ₹330 after she pays ₹500 (₹180 today, ₹320 old). Payments above ₹2,000 wait for the shop to approve the exact quote.
+- **Talking soundbox** in Hindi, English and Marathi, with captions always on screen.
+
+### AajKiKamai · next-morning payouts for riders
+
+![AajKiKamai](docs/readme/slide-aajkikamai.png)
+
+- At 12:05 pm Imran sees **₹2,340 expected, ₹1,480 confirmed received, ₹860 outstanding** across three platforms: Zomato ₹1,480 *Credited*, CG ₹600 *Sent, awaiting credit confirmation*, XYZ ₹260 *Expected window passed — check payout status*.
+- Each platform's registered bank account is verified separately. A missing account or a pending bank change shows "Payout account unconfirmed" and points to that platform's payout settings.
+- A credit counts only when payout reference, verified account and amount all match. A ₹600 loan credit in Bank B is never counted, even though it matches CG's amount.
+- "Sent" is not "Credited", and a passed window prompts a status check, not a failure.
+- Optional "Need money tonight?": a confirmed ₹1,000 early release from Zomato makes tomorrow's Zomato payout ₹480 and the total due ₹1,340, applied exactly once.
+
+### JOD + Raksha · the tax refund
+
+![JOD and Raksha](docs/readme/slide-jod-raksha.png)
+
+- Three platform statements are matched against AIS and Form 26AS line by line. Imran confirms every flagged figure (e.g. Rapido's AIS shows ₹1,32,000 — is ₹12,000 separate?). If Zomato's ₹2,400 TDS isn't in 26AS yet, the draft claims only the matched ₹1,560.
+- A review-ready draft, a practice submission and practice e-verification, then a hand-off to the official portal where he files himself.
+- **Raksha:** of a ₹3,960 estimated refund, ₹999 can become a ₹10 lakh accident cover for his mother, with ₹2,961 to his bank if the refund is approved. Test insurer, not a real policy; prices are hypotheses.
+
+## How it works
+
+![How it works](docs/readme/slide-how-it-works.png)
+
+- **Code computes every rupee** (integer paise, on the server). **AI writes words only:** five short explanation lines, each checked against the engine's numbers, with a 3-second timeout and a prepared fallback. With no API key (as on the public link) the prepared lines run and are labelled "Suggestion · Prepared from your records", never "AI".
+- **The person approves** an exact, versioned quote. A quote goes stale if the balance changes.
+- **Exactly once:** an idempotency key on every money command, provider events applied once, unique receipts. On the live link, 10 identical payment requests sent at once produced 1 payment and 1 receipt.
+- **Stack:** React 18 + TypeScript + Vite; Express on Node 22 as one Vercel Function in Singapore (sin1); **Neon Postgres** (Singapore) for the live link, so every visitor and server instance shares state; **SQLite** for a fully offline stage laptop. Both sit behind the same async storage interface.
+- **Tested:** __VITEST__ unit + API tests; __E2E__ Playwright browser tests on phone and desktop with axe accessibility scans; the API suite also runs against Postgres.
+
+## Run it locally
+
+```bash
+npm ci
+npm run demo        # builds and serves http://localhost:4173 on local SQLite, no network needed
+npm test            # unit + API tests
+npm run test:e2e    # browser tests (phone + desktop)
+```
+
+Every push to `master` deploys to production through Vercel's Git integration.
+
+## Honesty
+
+- **Test mode only.** Synthetic customers, ledgers, payouts, bank lines and tax records. Mock UPI and payout rails. Practice submission, not real filing. Test insurer, not a real policy.
+- **Partnerships are proposed, not secured** (Paytm, platforms, banks, an e-Return Intermediary, insurers). Prices such as BakiPay Plus ₹149/month and Raksha's ₹999 / ₹499 are hypotheses. Platform names appear only as labels on synthetic records.
+- Problem statistics come only from the sources cited in the pitch deck.
+
+**Team Akshar** · Roadmap: Bharpai (shop insurance claim preparation) and Wapas (payment issue tracking), designed but not built.
+
+---
+
+## Full build notes
+
+The sections below are the detailed runbook and audit trail.
+
+The single source of truth is the newer master file `D:\PAISA-WAPAS-MASTER-BUILD (1).md` (29 Nov, 14:44). The repo copy [`PAISA-WAPAS-MASTER-BUILD.md`](PAISA-WAPAS-MASTER-BUILD.md) is the earlier research-checked file whose corrections still apply. The latest acceptance audit is [`docs/AUDIT.md`](docs/AUDIT.md).
 
 > **Rollback:** the git tag `audited-v1-green` is the earlier, fully audited build with the original green theme and review-then-confirm checkout. `git checkout audited-v1-green` restores it.
 
@@ -29,7 +103,7 @@ Requires **Node 22.13 or newer** (uses the built-in `node:sqlite`; tested on Nod
 | `npm run typecheck` / `npm run lint` | TypeScript and ESLint. |
 | `npm test` | Unit + API integration tests (Vitest, in-memory DB, no network). |
 | `npm run test:e2e` | Playwright browser tests at 390 px (phone) and 1440 px (desktop), incl. axe accessibility scans, 4 tests at a time (`PW_WORKERS` to change). Starts its own server on :4174 with `data/e2e.demo.db`. |
-| `npm run screens` | Screenshot matrix (360, 390, 768, 1440×900, 1440×626, 200% zoom) into `docs/screens/matrix/` plus an overflow report. Run `npm run build` first. |
+| `npm run screens` | Screenshot matrix (360, 390, 768, 1440×900, 1440×626, 200% zoom; port from `PW_SCREENS_PORT`, default 4175) into `docs/screens/matrix/` plus an overflow report. Run `npm run build` first. `node scripts/palette-screens.mjs` checks colour contrast for the Navy + Gold theme (port `PW_PALETTE_PORT`, default 4185). |
 
 Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwright`. To use another binary, set `PW_CHROMIUM=<path to chrome>`. Without any, run `npx playwright install chromium` once while online.
 
@@ -53,7 +127,7 @@ Browser tests use the Chromium already installed under `%LOCALAPPDATA%\ms-playwr
 - **Hosting:** Vercel team `uscale1`, project `paisa-wapas`. One Node 22 function in **Singapore (sin1)** serves `/api`; the built UI is static.
 - **Database:** **Neon Postgres** (`paisa-wapas-db`, AWS ap-southeast-1, Singapore), connected through the Vercel Marketplace, which sets `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED`. Every visitor and every server instance shares it, so a scene started on one request is there on the next. Tables are created on first use under a lock; `npm run db:migrate` does the same by hand and prints the tables.
 - **Live updates:** serverless functions cannot hold a stream open, so on the public link the pages poll every 3 seconds instead of using server-sent events.
-- **Deploy:** `node scripts/vercel-output.mjs` (builds the UI and bundles `server/vercel-entry.ts` into `.vercel/output`), then `vercel deploy --prebuilt --prod --scope uscale1`. Smoke test: `bash scripts/hosted-smoke.sh https://paisa-wapas.vercel.app direct` (presenter → stage → Ramesh ₹1,240 → receipt `DEMO-BK-001` → same key replays → merchant sees one receipt).
+- **Deploy:** `node scripts/vercel-output.mjs` (builds the UI and bundles `server/vercel-entry.ts` into `.vercel/output`), then `vercel deploy --prebuilt --prod --scope uscale1`. Smoke test: `bash scripts/hosted-smoke.sh https://paisa-wapas.vercel.app direct` (presenter → stage → Ramesh ₹1,240 → receipt `PW-BK-001` → same key replays → merchant sees one receipt).
 - **Tests on Postgres:** `PW_TEST_DATABASE_URL=<a test database, never the live one> npm run test:pg` runs the whole API suite against Postgres (a separate `pw_test` database exists on the Neon project for this).
 - **Live AI on the public link:** add `ANTHROPIC_API_KEY` and `PW_AI=live` to the Vercel project's environment variables and redeploy. Without them it shows the canned lines (that is what runs now).
 - **Stage laptop:** keep using `npm run demo`. It stays on local SQLite with no network, which is what the network-off rehearsal needs.
@@ -71,14 +145,8 @@ The AI writes words only; code computes every rupee. There are exactly five AI d
 
 ## The stage (projector view)
 
-Before the first rehearsal on a machine that ran an earlier build, run `npm run seed:reset` (scene data changed shape today). Then `npm run demo`, open **http://localhost:4173/stage** (`/` redirects there) at 100% zoom and press **Start the demo**. That starts a presenter session and seeds all five scene runs.
+Before the first rehearsal on a machine that ran an earlier build, run `npm run seed:reset` (scene data changed shape today). Then `npm run demo`, open **http://localhost:4173/stage** (`/` is the product landing page; add `?presenter=1` for the timer, live balances and Result tab) at 100% zoom and press **Try all three**. That starts a presenter session and seeds all five scene runs.
 
-- **Theme picker (master §17):** a thin bar above the top bar (also in the /demo console), labelled as a picker for the team and not part of the demo. Only colour tokens change; the choice is stored in the browser (`pw-palette`) and follows into the stage frames without a reload.
-  - **A · Paytm True:** navy structure, Paytm sky `#00B9F1` for actions, gold for money, cool off-white `#F4F7FB` page.
-  - **B · Navy + Gold:** navy buttons with white text; gold only for money and ticks; cool off-white page.
-  - **C · Orange Fixed:** navy, vivid orange `#F97316` for actions, gold for money, warm ivory page. This is the default and the locked theme until the team picks.
-  - In all three, money and success are gold, holds are amber with a "Held" label, errors are red, and there is no green. Action buttons in A and C carry navy text, because white on sky or orange fails 4.5:1.
-  - **Next action:** once the team picks, write the winner's hexes into master §7.2 and make it the default.
 - **Top bar:** "Paisa Wapas · Team Akshar · Track 2", a **real timer** labelled "Demo result — timing live" / "Demo result — timed live" (Start timer → it stops by itself when the server records the scene's endpoint; the plan target is shown beside it, e.g. "target 0:22"), and the EN / Hinglish switch.
 - **Wallet bar:** "Imran's demo wallet" and "Sharma's shop · Collected today", both updating live.
 - **Tabs:** BakiPay · AajKiKamai · JOD · Result. The active tab is underlined in orange, and a completed module gets a gold tick. A **Normal / Exception** toggle and **Reset scene** sit beside the tabs.
@@ -185,7 +253,7 @@ The fifth customer **Amit** (₹2,100, *Stop credit*) exists for the merchant's 
 - **Safety rails:** an idempotency key on every money command, unique within its run (same key + different payload → 409); provider events applied exactly once (unique table); unique receipts per run; reservations count against the AajKiKamai cap; the demo wallet never goes below zero; a cookie session with per-run persona grants; a custom-header + Origin check on writes; presenter-only, owner-only reset; audit events for every state change.
 - **Mock integrations** (`server/adapters`): `MockRail` stands in for UPI collect and payouts (success, pending, decline, timeout-then-success, all keyed by our own reference so status is safe to re-query; 2-second fixed latency by default). `llm.ts` is the AI-line adapter (live model optional, canned fallback, amount checks).
 - **Raksha** (`server/domain/jod.ts`, `server/services/jod.ts`, `POST /api/runs/:runId/jod/cases/:caseId/raksha`): the offer is computed in code from the draft estimate (₹10 lakh for ₹999, or ₹5 lakh for ₹499 when credits are unmatched). It needs the demo e-verification first (409 otherwise), confirming twice is safe, and it logs `RAKSHA_DEMO_COVER_RECORDED`. Demo insurer, not real.
-- **Theme picker** (`web/src/lib/theme.tsx`, `:root[data-palette]` blocks in `web/src/styles/app.css`).
+- **Theme:** one locked Navy + Gold palette (tokens in `web/src/styles/app.css`). The A/B/C picker the team used to choose it has been removed.
 - **Not built:** live UPI, wallets, lending, real tax submission, platform connections, real OTPs, a real insurer.
 
 Every partnership (Paytm, platforms, banks, an e-Return Intermediary, insurers) is **proposed, not secured**. ₹149 / ₹2 / ₹99 and Raksha's ₹999 / ₹499 are pricing hypotheses. Platform names appear only as labels on synthetic fixtures.

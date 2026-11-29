@@ -213,6 +213,19 @@ Test the final palette and component states against WCAG 2.2 AA. Use an original
 
 **States:** Quote ready → Customer approved → Merchant approval if required → Processing → Confirmed or failed. Dispute has its own open → confirmed/rejected path. The same checkout cannot collect twice after successful confirmation. Retry state must survive a page refresh.
 
+### 6.3 Two-sided cash confirmation and customer book (built 29 Nov)
+
+| Step | Customer side | Shop side | Rule |
+|---|---|---|---|
+| Report | "I paid cash" on checkout or in the ledger: amount handed over, review of how it applies (today's bill first, then the oldest dues), handover time defaulting to server time or an entered earlier date/time | In-app notice and a pending queue entry showing customer, amount, allocation, handover time and who submitted (customer or cashier) | "Cash reported · Awaiting merchant confirmation" with a shared reference, e.g. `PW-CASH-001`. Handover, submission and decision times stored separately; shown in IST with weekday on both sides |
+| Confirm | Notified; the receipt reuses the report's reference | "Confirm cash received" for the exact reported amount | Applied once; a repeated confirm replays. Confirmed cash is shown separately from UPI and never enters the shop's UPI balance |
+| Dispute / decline | Notified; balance unchanged | "Dispute payment" or a final decline, each with a required reason | A disputed report stays visible in the review queue. Reminders stop |
+| Cashier | — | An authorised cashier can record cash or find and confirm an existing report for the same handover | A second report of the same handover returns the existing one. A cashier cannot confirm their own entry |
+| Reminders | — | At 30 minutes, 2 hours, then daily while pending | Persisted with the report and written once when a request sees them due, so a refresh or server restart never duplicates one. Stop on confirm, dispute or decline |
+| Balance | "Due now" and "Cash awaiting confirmation" shown separately | The same two figures per customer | One server-computed balance across checkout, ledger and merchant dashboard. Waiting cash does not reduce "Due now" until confirmed, and the lines it covers cannot be paid twice meanwhile |
+
+**Customer book:** 32 customers (the five scripted ones plus 27 test customers with no activity today, so every scene total stays the same), with server-side search, filters (owes, paid up, udhaar stopped, cash awaiting confirmation), sorting, totals and a per-customer statement to share. The Sunita arithmetic in §6.1 is unchanged: ₹1,150 → ₹650 → ₹330.
+
 ## 7. AajKiKamai specification
 
 **Updated 29 Nov 2026 (team requirements): next-morning payout tracking is the main journey.** The earlier weekly-payout release story (Swiggy/Rapido, ₹2,106 release, #4821 reversal) is retired.
@@ -403,7 +416,7 @@ Example confirmation request and result shape, for the normal demo case:
 ~~~json
 {
   "status": "CONFIRMED",
-  "receiptId": "DEMO-BK-001",
+  "receiptId": "PW-BK-001",
   "amountPaise": 124000,
   "allocations": [
     { "kind": "CURRENT_BILL", "amountPaise": 30000 },

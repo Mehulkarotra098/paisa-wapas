@@ -33,7 +33,7 @@ test.describe('BakiPay cash confirmation', () => {
     await page.getByRole('button', { name: 'Review' }).click();
     await expect(page.getByText("Today's bill").first()).toBeVisible();
     await page.getByRole('button', { name: 'Record ₹300 cash for Ramesh' }).click();
-    await expect(page.getByText(/Recorded · DEMO-CASH-001 · waiting for the owner to confirm/)).toBeVisible();
+    await expect(page.getByText(/Recorded · PW-CASH-001 · waiting for the owner to confirm/)).toBeVisible();
     await expect(page.getByText('You recorded this. The owner confirms it.')).toBeVisible();
 
     const customer = await context.newPage();
@@ -104,7 +104,7 @@ test.describe('BakiPay cash confirmation', () => {
     await seeMoney(p, '₹940');
     await p.getByRole('button', { name: 'Pay ₹1,240' }).click();
     await expect(p.getByRole('heading', { name: '₹1,240 received' })).toBeVisible();
-    await expect(p.getByText('DEMO-BK-001')).toBeVisible();
+    await expect(p.getByText('PW-BK-001')).toBeVisible();
     await shot(p, info, 'bk-fresh-phone-receipt');
     await phone.close();
   });

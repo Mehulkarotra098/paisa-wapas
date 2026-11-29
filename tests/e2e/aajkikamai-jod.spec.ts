@@ -179,7 +179,7 @@ test.describe('AajKiKamai', () => {
     await page.getByRole('button', { name: 'Release ₹1,000 now' }).click();
     await expect(page.getByRole('heading', { name: '₹1,000 released' })).toBeFocused();
     const receipt = page.locator('.receipt');
-    await expect(receipt).toContainText('DEMO-AK-001');
+    await expect(receipt).toContainText('PW-AK-001');
     await expect(receipt).toContainText('₹480');
     await expect(receipt).toContainText('₹1,340');
     await expect(page.getByText('₹1,000 abhi mil gaye. Kal Zomato se ₹480, kul ₹1,340 aana baaki.')).toBeVisible();

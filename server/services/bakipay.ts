@@ -317,7 +317,7 @@ export async function applyProviderResult(ctx: Ctx, runId: string, paymentId: st
     applyAllocations(c, p.items);
     doc.merchant.balancePaise += p.amountPaise;
     doc.seq.receipt += 1;
-    p.receiptId = `DEMO-BK-${String(doc.seq.receipt).padStart(3, '0')}`;
+    p.receiptId = `PW-BK-${String(doc.seq.receipt).padStart(3, '0')}`;
     p.status = 'CONFIRMED';
     p.confirmedAt = nowIso();
     c.lastPaid = p.confirmedAt.slice(0, 10);
@@ -562,7 +562,7 @@ export async function createCashReport(ctx: Ctx, s: Session, runId: string, body
     doc.seq.cash += 1;
     const actor = submitterActor(who.role, c);
     const r: CashReport = {
-      id: `DEMO-CASH-${String(doc.seq.cash).padStart(3, '0')}`,
+      id: `PW-CASH-${String(doc.seq.cash).padStart(3, '0')}`,
       customerId: c.id,
       amountPaise: amount,
       allocations: a.allocations,
