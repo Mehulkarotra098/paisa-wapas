@@ -287,7 +287,7 @@ class PgDb implements Db {
 export function openPostgres(url: string, opts: { max?: number } = {}): PgDb {
   const pool = new pg.Pool({
     // Neon hands out sslmode=require; pg already verifies fully, so say so explicitly
-    connectionString: url.replace(/sslmode=(require|prefer|verify-ca)/, 'sslmode=verify-full'),
+    connectionString: url.replace(/sslmode=(require|prefer|verify-ca)(?=&|$)/, 'sslmode=verify-full'),
     max: opts.max ?? 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 8_000,
