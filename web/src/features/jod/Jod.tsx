@@ -780,6 +780,10 @@ export function JodDraftPage() {
               <aside className="stack rail-sticky no-print" aria-label={t('jod.actionsAria')}>
                 <section className="panel stack-sm" aria-labelledby="act-h">
                   <h2 id="act-h">{t('jod.nextSteps')}</h2>
+                  <div className="spread">
+                    <span className="small muted">{t('jod.estimate')}</span>
+                    <Money paise={d.estimatedRefundPaise} strong className="choice-amount" />
+                  </div>
                   <InlineError error={err} />
                   <div aria-live="polite" className="stack-sm">
                     {c.status === 'DRAFT_READY' && (

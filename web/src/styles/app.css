@@ -99,13 +99,11 @@ h3 {
   font-size: 1rem;
   font-weight: 650;
 }
-h1:focus {
+/* headings receive focus programmatically on route and step changes so screen readers start there;
+   they are not controls, so no focus ring is drawn on them */
+h1[tabindex='-1']:focus,
+h2[tabindex='-1']:focus {
   outline: none;
-}
-h1:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 4px;
-  border-radius: 4px;
 }
 a {
   color: var(--primary);
@@ -250,10 +248,23 @@ a:hover {
     padding-bottom: 8px;
   }
   .brand {
-    flex: 1 1 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 150px);
+  }
+  .brand-name,
+  .brand-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-name {
+    display: block;
   }
   .topbar-spacer {
     display: none;
+  }
+  .topbar .lang-switch {
+    margin-left: auto;
   }
   .topbar .demo-chip,
   .topbar .clock {
@@ -334,6 +345,8 @@ a:hover {
     grid-template-columns: minmax(0, 1fr) 340px;
     align-items: start;
   }
+}
+@media (min-width: 1000px) and (min-height: 760px) {
   .rail-sticky {
     position: sticky;
     top: 84px;
@@ -473,25 +486,32 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* sticky action region on phones */
-.action-bar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
+/* confirm bar docks to the bottom of the screen at every size while its natural spot is below the fold */
+.action-bar.sticky-mobile {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  background: color-mix(in srgb, var(--canvas) 92%, transparent);
+  backdrop-filter: blur(6px);
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--divider);
+}
+@media (min-width: 641px) {
+  .action-bar.sticky-mobile {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+  .action-bar.sticky-mobile .btn-block {
+    width: auto;
+    min-width: 220px;
+  }
 }
 @media (max-width: 640px) {
-  .has-action-bar {
-    padding-bottom: calc(120px + env(safe-area-inset-bottom));
-  }
   .action-bar.sticky-mobile {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 15;
+    margin: 0 -16px;
+    padding-left: 16px;
+    padding-right: 16px;
     background: var(--surface);
-    border-top: 1px solid var(--divider);
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     box-shadow: 0 -6px 18px rgb(21 37 30 / 8%);
   }
 }
@@ -842,6 +862,11 @@ dl.kv .kv-total {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.explain p,
+.panel-evidence p,
+.hint {
+  overflow-wrap: anywhere;
 }
 .explain-tags {
   display: flex;

@@ -239,7 +239,7 @@ export const hi: Messages = {
 
   'ak.title': 'Aapki kamai',
   'ak.persona': 'Imran · rider (demo)',
-  'ak.personaBalance': (p) => `Imran · demo balance ${p.balance}`,
+  'ak.personaBalance': (p) => `Imran · ${p.balance} demo balance`,
   'ak.eyebrow': (p) => `AajKiKamai · ${p.window}`,
   'ak.gateTitle': 'Yeh view rider ka hai',
   'ak.gateBody': 'Is demo mein ise synthetic rider Imran ke roop mein kholein. Koi asli login, OTP ya location use nahi hoti.',

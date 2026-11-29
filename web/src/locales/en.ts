@@ -249,7 +249,7 @@ export const en = {
   /* AajKiKamai */
   'ak.title': 'Your earnings',
   'ak.persona': 'Imran · rider (demo)',
-  'ak.personaBalance': (p) => `Imran · demo balance ${p.balance}`,
+  'ak.personaBalance': (p) => `Imran · ${p.balance} demo balance`,
   'ak.eyebrow': (p) => `AajKiKamai · ${p.window}`,
   'ak.gateTitle': 'This view belongs to the rider',
   'ak.gateBody': 'In this demo, open it as the synthetic rider Imran. No real login, OTP or location is used.',
