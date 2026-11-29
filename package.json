@@ -19,7 +19,8 @@
     "seed:reset": "node scripts/reset-db.mjs",
     "screens": "node scripts/screens.mjs",
     "db:migrate": "vite-node scripts/db-migrate.ts",
-    "test:pg": "vitest run tests/api --testTimeout=120000 --hookTimeout=120000"
+    "test:pg": "vitest run tests/api --testTimeout=120000 --hookTimeout=120000",
+    "build:vercel": "node scripts/vercel-output.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
