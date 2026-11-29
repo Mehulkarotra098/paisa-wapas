@@ -47,7 +47,7 @@ export function AILine({ runId, decision, aiRef, version = '', lang, gloss, fall
         <Icon name="sparkle" size={16} />
       </span>
       <div className="stack-sm" style={{ gap: 4 }}>
-        <span className="ai-tag">{t('ai.tag')}</span>
+        <span className="ai-tag">{out.path === 'live' ? t('ai.tag') : t('ai.tagCanned')}</span>
         <p lang={lang}>{out.line}</p>
         {gloss && locale === 'en' && <p className="small muted">{gloss}</p>}
         <span className="hint">{out.path === 'live' ? t('ai.pathLive') : t('ai.pathCanned')}</span>

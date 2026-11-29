@@ -1,0 +1,21 @@
+PASS  [laptop-1440x626] stage starts; hosted note reads "Live online demo · synthetic data · mock payments, no real money"  first load 893 ms
+PASS  [laptop-1440x626] no horizontal overflow on stage  overflow=0px
+PASS  [laptop-1440x626] BakiPay by clicking: ₹1,240 received, wallet bar updates (polling)
+PASS  [laptop-1440x626] theme picker A/B/C sets data-palette
+PASS  [laptop-1440x626] JOD by clicking: draft approved, demo submission + e-verification done
+PASS  [laptop-1440x626] no horizontal overflow after journeys  overflow=0px
+FAIL  [laptop-1440x626] no console errors  Failed to load resource: the server responded with a status of 403 ()
+PASS  [desktop-1920x1080] stage starts; hosted note reads "Live online demo · synthetic data · mock payments, no real money"  first load 774 ms
+PASS  [desktop-1920x1080] no horizontal overflow on stage  overflow=0px
+PASS  [desktop-1920x1080] BakiPay by clicking: ₹1,240 received, wallet bar updates (polling)
+PASS  [desktop-1920x1080] theme picker A/B/C sets data-palette
+PASS  [desktop-1920x1080] JOD by clicking: draft approved, demo submission + e-verification done
+PASS  [desktop-1920x1080] no horizontal overflow after journeys  overflow=0px
+FAIL  [desktop-1920x1080] no console errors  Failed to load resource: the server responded with a status of 403 ()
+PASS  [phone-390x844] stage starts; hosted note reads "Live online demo · synthetic data · mock payments, no real money"  first load 907 ms
+PASS  [phone-390x844] no horizontal overflow on stage  overflow=0px
+PASS  [phone-390x844] BakiPay checkout on phone: ₹1,240 received
+PASS  [phone-390x844] JOD on phone: demo submission + e-verification done  overflow=0px
+FAIL  [phone-390x844] no console errors  Failed to load resource: the server responded with a status of 403 ()
+
+16/19 checks passed

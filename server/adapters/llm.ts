@@ -99,7 +99,7 @@ export function createLineWriter(opts: { enabled: boolean; model?: string; timeo
     mode() {
       return transport
         ? { path: 'live', model, label: `Live model ${model}, 3 s timeout, canned fallback` }
-        : { path: 'canned', model: null, label: 'Canned lines (PW_AI is not set to live)' };
+        : { path: 'canned', model: null, label: 'Prepared lines from records (no AI key; PW_AI off)' };
     },
     async write(req) {
       if (!transport) return finish(req, { line: req.canned, path: 'canned', reason: 'disabled' });

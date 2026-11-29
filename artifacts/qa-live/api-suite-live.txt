@@ -1,0 +1,37 @@
+ [32m✓[39m tests/api/ai.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 5196[2mms[22m[39m
+   [33m[2m✓[22m[39m AI lines endpoint (canned mode, no key)[2m > [22mreturns the canned Hinglish suggestion with code-computed amounts, and the dispute ledger sentence [33m 1540[2mms[22m[39m
+   [33m[2m✓[22m[39m AI lines endpoint (canned mode, no key)[2m > [22mexplains the release and the JOD findings with the fixture numbers [33m 3078[2mms[22m[39m
+   [33m[2m✓[22m[39m AI lines endpoint (canned mode, no key)[2m > [22mrefuses unknown decisions and other personas; health reports canned mode [33m 574[2mms[22m[39m
+ [32m✓[39m tests/api/raksha.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 6348[2mms[22m[39m
+   [33m[2m✓[22m[39m Raksha (refund becomes cover, demo insurer)[2m > [22mnormal: offer is ₹10 lakh for ₹999 with ₹2,961 to the bank; refused before verification; confirm is idempotent [33m 3187[2mms[22m[39m
+   [33m[2m✓[22m[39m Raksha (refund becomes cover, demo insurer)[2m > [22mexception: matched ₹1,560 → ₹5 lakh for ₹499, ₹1,061 to the bank, upgrade to ₹10 lakh queued (₹500 more, ₹1,900 more to bank) [33m 1717[2mms[22m[39m
+   [33m[2m✓[22m[39m Raksha (refund becomes cover, demo insurer)[2m > [22ma session without the rider persona cannot record a cover [33m 1437[2mms[22m[39m
+ [32m✓[39m tests/api/bakipay.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 32145[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-01 combined checkout confirms ₹1,240 once and customer + merchant see the same receipt [33m 3975[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-02 today only pays ₹300 and keeps ₹940 [33m 2669[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-03/04 Sunita dispute → merchant correction → ₹500 payment; merchant totals ₹1,740 / ₹1,260 / ₹480 [33m 5516[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mrejected cash claim keeps history and unfreezes the balance [33m 660[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-05 ₹2,000 flows normally; ₹2,001 waits for merchant approval of the exact quote [33m 5248[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-06 replaying the same key returns the same payment and a single receipt; a changed payload is a conflict [33m 3430[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-06 stale quote after the shop edits the ledger needs a fresh review [33m 716[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-06 timeout → "checking" → safe refresh resolves once; decline leaves the ledger untouched [33m 7940[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mBK-07 a shared or anonymous scan sees no balances; a wrong persona cannot quote [33m 821[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mrejects partial below today and overpayment server-side [33m 608[2mms[22m[39m
+   [33m[2m✓[22m[39m BakiPay API[2m > [22mblocks cross-site writes without the demo header [33m 554[2mms[22m[39m
+ [32m✓[39m tests/api/aajkikamai-jod.test.ts [2m([22m[2m15 tests[22m[2m)[22m[33m 41531[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-01 max release ₹2,106, ₹234 retained, demo balance ₹2,226, ₹0 fee [33m 3597[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-02 ₹1,500 leaves ₹606 available and ₹840 remaining verified [33m 2593[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-03 reversed run: ₹2,295 verified, ₹2,065 released, ₹230 retained, ₹45 held, balance ₹2,185 [33m 3115[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-04 concurrent releases cannot exceed the cap; repeat clicks credit once [33m 5718[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-05 reversal after a confirmed release keeps the receipt and opens finance review [33m 2760[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mAK-06 provider decline releases the reservation; pending resolves on refresh once [33m 5663[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22mpaying the mechanic ₹1,500 from the demo wallet leaves ₹726, once, and never below zero [33m 2837[2mms[22m[39m
+   [33m[2m✓[22m[39m AajKiKamai API[2m > [22ma session without the rider persona cannot read or release [33m 434[2mms[22m[39m
+   [33m[2m✓[22m[39m JOD API[2m > [22mJD-01/03 normal: ₹7,20,000 → ₹7,32,000 after SEPARATE; ITR-4 demo; estimate ₹3,960; distinct handoff states [33m 2119[2mms[22m[39m
+   [33m[2m✓[22m[39m JOD API[2m > [22mJD-02 already included keeps ₹7,20,000; unsure blocks [33m 1282[2mms[22m[39m
+   [33m[2m✓[22m[39m JOD API[2m > [22mJD-04 mismatch: ₹1,560 matched, ₹2,400 awaiting deductor; ack required; later record needs fresh review, no auto refund [33m 3476[2mms[22m[39m
+   [33m[2m✓[22m[39m JOD API[2m > [22mJD-05 wrong year, unsupported profile and missing 26AS give review states, never an estimate [33m 1817[2mms[22m[39m
+   [33m[2m✓[22m[39m demo isolation[2m > [22mQA-02 reset only affects the owner’s run; old links stop working; another presenter cannot reset [33m 3319[2mms[22m[39m
+   [33m[2m✓[22m[39m demo isolation[2m > [22mtimers stop at the system endpoint; results show medians and pending baselines [33m 2703[2mms[22m[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[90m (32)[39m
+[2m   Duration [22m 42.22s[2m (transform 266ms, setup 0ms, collect 551ms, tests 85.22s, environment 1ms, prepare 715ms)[22m

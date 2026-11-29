@@ -58,6 +58,8 @@ export async function saveSession(db: Db, s: Session) {
 export function sessionMiddleware(db: Db) {
   return (req: Request, res: Response, next: NextFunction) => {
     req.requestId = opaqueId('req-', 8);
+    // health checks and uptime monitors need no session (and must not create rows)
+    if (req.method === 'GET' && req.path === '/health') return void db.ready().then(() => next(), next);
     db.ready()
       .then(() => attachSession(db, req, res))
       .then(() => next(), next);

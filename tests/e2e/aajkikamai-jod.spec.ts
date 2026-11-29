@@ -19,7 +19,7 @@ test.describe('AajKiKamai', () => {
     await expect(receipt).toContainText('₹2,226');
     await expect(receipt).toContainText('DEMO-AK-001');
     await expect(page.getByText("₹2,106 released. ₹234 held till Tuesday's settlement. 0 fee. 0 loan.")).toBeVisible();
-    await expect(page.getByText('AI suggestion').first()).toBeVisible();
+    await expect(page.getByText('Prepared from your records · amounts from code').first()).toBeVisible();
     await shot(page, info, 'ak-receipt', true);
     await page.getByRole('button', { name: 'Pay mechanic ₹1,500' }).click();
     await expect(page.getByText('Paid. You work tomorrow.')).toBeVisible();

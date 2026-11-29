@@ -22,9 +22,10 @@ interface Health {
   ok: boolean;
   db: string;
   moneyRails: string;
-  ai: { label: string };
+  ai: { label: string; path?: string };
   fixtures: { ok: boolean; checked: number; problems: string[] };
   externalCalls: string;
+  storage?: string;
 }
 interface Timing {
   id: string;
@@ -213,7 +214,7 @@ export function ConsolePage() {
               {health.data ? (
                 <ul className="row small" style={{ listStyle: 'none', padding: 0, margin: 0, gap: 8 }}>
                   <li>
-                    <Badge tone={health.data.db === 'ok' ? 'ok' : 'bad'}>{t('console.hDb')}</Badge>
+                    <Badge tone={health.data.db === 'ok' ? 'ok' : 'bad'}>{health.data.storage?.startsWith('Neon') ? t('console.hDbNeon') : t('console.hDb')}</Badge>
                   </li>
                   <li>
                     <Badge tone={health.data.fixtures.ok ? 'ok' : 'bad'}>{t('console.hFixtures', { n: health.data.fixtures.checked })}</Badge>
@@ -225,7 +226,15 @@ export function ConsolePage() {
                     <Badge tone="info">{health.data.ai.label}</Badge>
                   </li>
                   <li>
-                    <Badge tone={health.data.externalCalls === 'none' ? 'ok' : 'info'}>{health.data.externalCalls === 'none' ? t('console.hNetwork') : t('console.hNetworkAi')}</Badge>
+                    <Badge tone={health.data.externalCalls === 'none' ? 'ok' : 'info'}>
+                      {health.data.externalCalls === 'none'
+                        ? t('console.hNetwork')
+                        : health.data.storage?.startsWith('Neon')
+                          ? health.data.ai.path === 'live'
+                            ? t('console.hNetworkDbAi')
+                            : t('console.hNetworkDb')
+                          : t('console.hNetworkAi')}
+                    </Badge>
                   </li>
                 </ul>
               ) : health.error ? (
